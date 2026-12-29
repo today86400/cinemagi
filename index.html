@@ -354,6 +354,7 @@
         <div id="scheduleStatusText" class="text-xs text-sub font-bold"></div>
       </div>
 
+      <p class="text-[11px] text-muted px-0.5">끝나는 시각은 실제와 조금 다를 수 있으며, 실시간 잔여 좌석은 롯데시네마만 표시됩니다.</p>
       <div id="scheduleListContainer" class="space-y-3"></div>
     </section>
 
@@ -403,6 +404,7 @@
         <div id="specialStatusText" class="text-xs text-sub font-bold"></div>
       </div>
 
+      <p class="text-[11px] text-muted px-0.5">끝나는 시각은 실제와 조금 다를 수 있으며, 실시간 잔여 좌석은 롯데시네마만 표시됩니다.</p>
       <div id="specialListContainer" class="space-y-3"></div>
     </section>
 
@@ -434,13 +436,11 @@
         <div id="myFavSelectedSummary" class="flex flex-wrap gap-1.5"></div>
         <div id="favEditorPanel" class="hidden pt-2 border-t border-subtle space-y-2">
           <div class="flex flex-wrap rounded-lg surface-elevated p-0.5 text-[11px] gap-0.5" id="favTheaterFilterBar">
-            <button type="button" data-fav-region="all" class="px-2 py-0.5 rounded-md font-semibold">전체</button>
-            <button type="button" data-fav-region="강남·동남권" class="px-2 py-0.5 rounded-md font-semibold">강남·동남</button>
-            <button type="button" data-fav-region="도심·용산권" class="px-2 py-0.5 rounded-md font-semibold">도심·용산</button>
-            <button type="button" data-fav-region="홍대·서북권" class="px-2 py-0.5 rounded-md font-semibold">홍대·서북</button>
-            <button type="button" data-fav-region="영등포·서남권" class="px-2 py-0.5 rounded-md font-semibold">영등포·서남</button>
-            <button type="button" data-fav-region="왕십리·동북권" class="px-2 py-0.5 rounded-md font-semibold">왕십리·동북</button>
-            <button type="button" data-fav-region="독립·기타" class="px-2 py-0.5 rounded-md font-semibold">독립·씨네Q</button>
+            <button type="button" data-fav-region="all" class="px-2.5 py-0.5 rounded-md font-semibold">전체</button>
+            <button type="button" data-fav-region="CGV" class="px-2.5 py-0.5 rounded-md font-semibold">CGV</button>
+            <button type="button" data-fav-region="롯데시네마" class="px-2.5 py-0.5 rounded-md font-semibold">롯데시네마</button>
+            <button type="button" data-fav-region="메가박스" class="px-2.5 py-0.5 rounded-md font-semibold">메가박스</button>
+            <button type="button" data-fav-region="독립·기타" class="px-2.5 py-0.5 rounded-md font-semibold">독립·씨네Q</button>
           </div>
           <div id="myFavTheaterChips" class="flex flex-wrap gap-1.5"></div>
         </div>
@@ -461,6 +461,11 @@
       <div id="mySubActionRow" class="hidden items-center justify-end"></div>
       <div id="myContentContainer" class="space-y-3"></div>
     </section>
+
+    <footer class="pt-6 pb-2 text-center text-[11px] text-muted space-y-1">
+      <p>상영시간표 데이터: 영화진흥위원회 영화관입장권통합전산망(KOBIS) · 롯데시네마 · 영화 정보 및 포스터: TMDB</p>
+      <p>영화관 사정에 따라 실제 상영 시각이 달라질 수 있으니 예매 전 각 영화관 페이지에서 다시 확인해 주세요.</p>
+    </footer>
   </main>
 
   <!-- 하단 4탭 내비게이션 -->
@@ -545,7 +550,6 @@
           </button>
           <button type="button" id="clearMyRegionTempBtn" class="text-xs font-semibold text-sub hover:text-main">전체 해제</button>
         </div>
-        <div id="myRegionZoneQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
       </div>
       <div id="myRegionGridBody" class="p-4 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
       <div class="p-4 border-t border-subtle flex items-center justify-between gap-3">
@@ -2177,7 +2181,7 @@
       myRegionTemp: [],
 
       // 찾기 탭
-      schedRegion: saved?.schedRegion || initialRegionMode,
+      schedRegion: ['all', 'my', 'fav'].includes(saved?.schedRegion) ? saved.schedRegion : initialRegionMode,
       schedDistricts: Array.isArray(saved?.schedDistricts) ? saved.schedDistricts : [],
       schedChains: ['all'],
       schedDate: DATES[0].code,
@@ -2193,7 +2197,7 @@
       schedPageLimit: 90,
 
       // 특수관 탭 (초기 포맷 제한 없음: 전체 특수관)
-      specRegion: saved?.specRegion || initialRegionMode,
+      specRegion: ['all', 'my', 'fav'].includes(saved?.specRegion) ? saved.specRegion : initialRegionMode,
       specDistricts: Array.isArray(saved?.specDistricts) ? saved.specDistricts : [],
       specFormats: ['all'],
       specDate: DATES[0].code,
@@ -2486,7 +2490,7 @@
       if (location.protocol === 'file:' || !Array.isArray(movieList)) return;
       const targets = movieList
         .filter((m) => m && !m.posterUrl && !_posterHydratingIds.has(m.id))
-        .slice(0, 8);
+        .slice(0, 10);
       if (targets.length === 0) return;
 
       let changed = false;
@@ -2505,6 +2509,9 @@
                   realMv.posterUrl = `https://image.tmdb.org/t/p/w500${det.poster_path}`;
                   if (det.release_date) realMv.releaseDate = det.release_date;
                   if (det.vote_average > 0) realMv.score = Math.max(60, Math.min(99, Math.round(Number(det.vote_average) * 10)));
+                  if (Array.isArray(det.genres) && det.genres.length > 0) {
+                    realMv.genres = det.genres.map((g) => g.name).filter(Boolean).slice(0, 3);
+                  }
                   const dirs = (det.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
                   if (dirs.length > 0) realMv.director = dirs.slice(0, 2).join(', ');
                   changed = true;
@@ -2512,12 +2519,16 @@
                 }
               }
             }
-            const q = encodeURIComponent(realMv.title);
-            const sr = await fetch(`/api/tmdb?path=search/movie&query=${q}`);
-            if (sr.ok) {
+            const cleanQueryTitle = String(realMv.title || '').replace(/\([^)]*\)/g, '').trim() || realMv.title;
+            const queries = Array.from(new Set([cleanQueryTitle, realMv.title].filter(Boolean)));
+            for (const qText of queries) {
+              const sr = await fetch(`/api/tmdb?path=search/movie&query=${encodeURIComponent(qText)}`);
+              if (!sr.ok) continue;
               const sdata = await sr.json();
-              const hit = (sdata?.results || []).find((x) => x && x.poster_path && normTitleKey(x.title) === normTitleKey(realMv.title))
-                || (sdata?.results || []).find((x) => x && x.poster_path);
+              const targetNorm = normTitleKey(realMv.title);
+              const hit = (sdata?.results || []).find(
+                (x) => x && x.poster_path && (normTitleKey(x.title) === targetNorm || normTitleKey(x.original_title) === targetNorm)
+              );
               if (hit && hit.poster_path) {
                 realMv.tmdbId = realMv.tmdbId || hit.id;
                 realMv.posterUrl = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
@@ -2527,7 +2538,12 @@
                 if (hit.vote_average > 0 && !realMv.score) {
                   realMv.score = Math.max(60, Math.min(99, Math.round(Number(hit.vote_average) * 10)));
                 }
+                if (Array.isArray(hit.genre_ids) && hit.genre_ids.length > 0) {
+                  const gNames = hit.genre_ids.map((gid) => TMDB_GENRE_KR[gid]).filter(Boolean);
+                  if (gNames.length > 0) realMv.genres = Array.from(new Set(gNames)).slice(0, 3);
+                }
                 changed = true;
+                break;
               }
             }
           } catch (e) {}
@@ -2992,26 +3008,20 @@
 
     function buildTheatricalSvgPoster(movie) {
       const uid = String(movie?.id || 'mv').replace(/[^a-zA-Z0-9_]/g, '');
-      const palette = Array.isArray(movie?.palette) && movie.palette.length >= 3
-        ? movie.palette
-        : ['#334155', '#090b10', '#f43f5e'];
-      const [c1, c2, c3] = palette;
-      const art = `
-        <polygon points="100,32 34,192 166,192" fill="${c3}" fill-opacity="0.18"/>
-        <circle cx="100" cy="116" r="38" fill="none" stroke="${c3}" stroke-width="1.8" stroke-opacity="0.6"/>
-        <polygon points="100,88 109,108 130,108 113,121 119,142 100,129 81,142 87,121 70,108 91,108" fill="${c3}" fill-opacity="0.55"/>
-      `;
-
-      const titleStr = String(movie?.title || '영화');
+      const titleStr = String(movie?.title || '영화').trim();
       let line1 = titleStr;
       let line2 = '';
       if (titleStr.length > 10) {
+        const parenIdx = titleStr.indexOf('(');
         const colonIdx = titleStr.indexOf(':');
-        if (colonIdx > 0 && colonIdx <= 11) {
+        if (parenIdx >= 3 && parenIdx <= 12) {
+          line1 = titleStr.slice(0, parenIdx).trim();
+          line2 = titleStr.slice(parenIdx).trim();
+        } else if (colonIdx > 0 && colonIdx <= 11) {
           line1 = titleStr.slice(0, colonIdx + 1);
           line2 = titleStr.slice(colonIdx + 1).trim();
         } else {
-          const spIdx = titleStr.indexOf(' ', 6);
+          const spIdx = titleStr.indexOf(' ', 5);
           if (spIdx > 0 && spIdx <= 12) {
             line1 = titleStr.slice(0, spIdx);
             line2 = titleStr.slice(spIdx + 1).trim();
@@ -3020,34 +3030,41 @@
             line2 = titleStr.slice(10).trim();
           }
         }
-        if (line2.length > 13) line2 = line2.slice(0, 12) + '…';
+        if (line2.length > 14) line2 = line2.slice(0, 13) + '…';
       }
 
-      const directorTop = movie?.director ? `${movie.director.split(',')[0].trim()} 감독` : 'NOW SHOWING';
-      const genres = Array.isArray(movie?.genres) ? movie.genres.join(' · ') : 'FILM';
+      const realGenres = Array.isArray(movie?.genres)
+        ? movie.genres.filter((g) => g && g !== '상영작').slice(0, 2).join(' · ')
+        : '';
+      const subMeta = movie?.director
+        ? `${movie.director.split(',')[0].trim()} 감독`
+        : realGenres;
 
       return `
         <svg viewBox="0 0 200 290" class="w-full h-full block select-none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(titleStr)} 포스터">
           <defs>
-            <linearGradient id="bg_${uid}" x1="0%" y1="0%" x2="80%" y2="100%">
-              <stop offset="0%" stop-color="${c1}" />
-              <stop offset="62%" stop-color="${c2}" />
-              <stop offset="100%" stop-color="#05070b" />
+            <linearGradient id="bg_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#171d2b" />
+              <stop offset="100%" stop-color="#0d1119" />
             </linearGradient>
-            <radialGradient id="glow_${uid}" cx="50%" cy="38%" r="55%">
-              <stop offset="0%" stop-color="${c3}" stop-opacity="0.34" />
-              <stop offset="100%" stop-color="${c2}" stop-opacity="0" />
-            </radialGradient>
           </defs>
           <rect width="200" height="290" fill="url(#bg_${uid})" />
-          <rect width="200" height="290" fill="url(#glow_${uid})" />
-          ${art}
-          <rect x="0" y="182" width="200" height="108" fill="#05070b" fill-opacity="0.58" />
-          <rect x="9" y="9" width="182" height="272" rx="8" fill="none" stroke="#ffffff" stroke-opacity="0.13" stroke-width="0.9" />
-          <text x="100" y="46" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.75" font-size="7.5" font-weight="700" letter-spacing="1.1">${escapeHtml(directorTop)}</text>
-          <text x="100" y="198" text-anchor="middle" fill="${c3}" font-size="8.5" font-weight="800" letter-spacing="0.6">${escapeHtml(genres)}</text>
-          <text x="100" y="${line2 ? '218' : '225'}" text-anchor="middle" fill="#ffffff" font-size="${line1.length > 9 ? '13.5' : '15.5'}" font-weight="900">${escapeHtml(line1)}</text>
-          ${line2 ? `<text x="100" y="236" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="800">${escapeHtml(line2)}</text>` : ''}
+          <rect x="10" y="10" width="180" height="270" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.12" stroke-width="1" />
+          <g transform="translate(76, 82)" stroke="#64748b" stroke-opacity="0.55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="0" y="0" width="48" height="36" rx="5" />
+            <line x1="10" y1="0" x2="10" y2="36" stroke-opacity="0.35" />
+            <line x1="38" y1="0" x2="38" y2="36" stroke-opacity="0.35" />
+            <line x1="0" y1="9" x2="10" y2="9" stroke-opacity="0.35" />
+            <line x1="0" y1="18" x2="10" y2="18" stroke-opacity="0.35" />
+            <line x1="0" y1="27" x2="10" y2="27" stroke-opacity="0.35" />
+            <line x1="38" y1="9" x2="48" y2="9" stroke-opacity="0.35" />
+            <line x1="38" y1="18" x2="48" y2="18" stroke-opacity="0.35" />
+            <line x1="38" y1="27" x2="48" y2="27" stroke-opacity="0.35" />
+            <polygon points="21,13 21,23 29,18" fill="#64748b" fill-opacity="0.35" stroke="none" />
+          </g>
+          <text x="100" y="${line2 ? '156' : '164'}" text-anchor="middle" fill="#e2e8f0" font-size="${line1.length > 9 ? '12.5' : '14'}" font-weight="800">${escapeHtml(line1)}</text>
+          ${line2 ? `<text x="100" y="175" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="700">${escapeHtml(line2)}</text>` : ''}
+          ${subMeta ? `<text x="100" y="${line2 ? '196' : '188'}" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="600">${escapeHtml(subMeta)}</text>` : ''}
         </svg>
       `;
     }
@@ -3533,11 +3550,13 @@
           })
           .join('')}</div>`;
       } else {
+        hydrateMissingAwardPosters(filtered.filter((m) => !m.posterUrl).slice(0, 12));
         container.innerHTML = `<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 sm:gap-4">${filtered
           .map((m, idx) => {
+            const showRank = state.movieSubTab === 'now' && idx < 20 && (m.bookingRate > 0 || m.score > 0);
             const badge =
               state.movieSubTab === 'now'
-                ? `<span class="px-2 py-0.5 rounded-lg bg-black/75 text-white text-xs font-extrabold border border-white/10">${idx + 1}</span>`
+                ? (showRank ? `<span class="px-2 py-0.5 rounded-lg bg-black/75 text-white text-xs font-extrabold border border-white/10">${idx + 1}</span>` : '')
                 : `<span class="px-2 py-0.5 rounded-lg accent-bg text-[11px] font-extrabold">${calcDday(m.releaseDate)}</span>`;
             return renderMovieCard(m, badge);
           })
@@ -3572,8 +3591,9 @@
         return state.myRegion.districts.includes(th.district);
       }
       if (regionFilter === 'fav') return state.favTheaters.includes(th.id);
+      if (SEOUL_DISTRICTS.includes(regionFilter)) return th.district === regionFilter;
       if (regionFilter === '서울') return th.region === '서울';
-      return th.zone === regionFilter;
+      return true;
     }
 
     function renderRegionBar(containerId, selectedRegion, actionAttr) {
@@ -3588,11 +3608,7 @@
           code: 'my',
           label: hasMy ? `📍 내 지역 (${myCount})` : '📍 내 지역 설정'
         },
-        { code: 'fav', label: `★ 관심 (${state.favTheaters.length})` },
-        ...SEOUL_ZONES.map((z) => ({
-          code: z,
-          label: `${z} (${THEATERS.filter((t) => t.zone === z).length})`
-        }))
+        { code: 'fav', label: `★ 관심 (${state.favTheaters.length})` }
       ];
 
       const el = document.getElementById(containerId);
@@ -3778,15 +3794,13 @@
       };
 
       const favEntries = Array.from(byTheater.entries()).filter(([tid]) => state.favTheaters.includes(tid));
-      const zoneGroups = new Map();
-      SEOUL_ZONES.forEach((z) => zoneGroups.set(z, []));
-      zoneGroups.set('기타 권역', []);
-
-      Array.from(byTheater.entries()).forEach(([tid, thShows]) => {
-        const th = getTheater(tid);
-        const z = th?.zone && zoneGroups.has(th.zone) ? th.zone : '기타 권역';
-        zoneGroups.get(z).push([tid, thShows]);
-      });
+      const restEntries = Array.from(byTheater.entries())
+        .filter(([tid]) => !state.favTheaters.includes(tid))
+        .sort(([a], [b]) => {
+          const ta = getTheater(a);
+          const tb = getTheater(b);
+          return (ta?.district || '').localeCompare(tb?.district || '') || (ta?.name || '').localeCompare(tb?.name || '');
+        });
 
       let html = '';
       if (favEntries.length > 0) {
@@ -3802,25 +3816,13 @@
         `;
       }
 
-      zoneGroups.forEach((entries, zoneName) => {
-        if (entries.length === 0) return;
-        entries.sort(([a], [b]) => {
-          const ta = getTheater(a);
-          const tb = getTheater(b);
-          return (ta?.district || '').localeCompare(tb?.district || '') || (ta?.name || '').localeCompare(tb?.name || '');
-        });
+      if (restEntries.length > 0) {
         html += `
-          <div class="rounded-2xl surface-card overflow-hidden border border-subtle">
-            <div class="px-4 py-2.5 surface-elevated border-b border-subtle flex items-center justify-between text-xs">
-              <span class="font-extrabold text-main">${escapeHtml(zoneName)}</span>
-              <span class="text-[11px] text-sub font-semibold">${entries.length}곳</span>
-            </div>
-            <div class="divide-y divide-slate-700/45">
-              ${entries.map(([tid, thShows]) => renderOneTheaterBlock(tid, thShows)).join('')}
-            </div>
+          <div class="rounded-2xl surface-card overflow-hidden border border-subtle divide-y divide-slate-700/45">
+            ${restEntries.map(([tid, thShows]) => renderOneTheaterBlock(tid, thShows)).join('')}
           </div>
         `;
-      });
+      }
 
       return html;
     }
@@ -4365,10 +4367,13 @@
         }`;
       });
 
+      if (!['all', 'CGV', '롯데시네마', '메가박스', '독립·기타'].includes(state.favFilterRegion)) {
+        state.favFilterRegion = 'all';
+      }
       const favPool = THEATERS.filter((t) => {
         if (state.favFilterRegion === 'all') return true;
         if (state.favFilterRegion === '독립·기타') return t.brand === '독립·기타' || t.brand === '씨네Q';
-        return t.zone === state.favFilterRegion;
+        return t.brand === state.favFilterRegion;
       });
 
       document.getElementById('myFavTheaterChips').innerHTML = favPool
@@ -4564,18 +4569,6 @@
     }
 
     function renderMyRegionModalContent() {
-      document.getElementById('myRegionZoneQuickBar').innerHTML = SEOUL_ZONES.map((z) => {
-        const zDists = (ZONE_DISTRICTS_MAP[z] || []).slice(0, 5);
-        const isMatch =
-          zDists.length > 0 &&
-          zDists.length === state.myRegionTemp.length &&
-          zDists.every((d) => state.myRegionTemp.includes(d));
-        return `
-          <button type="button" data-action="quick-my-zone" data-zone="${escapeHtml(z)}" class="px-2.5 py-1 rounded-xl border text-[11px] font-bold shrink-0 transition ${
-            isMatch ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub hover:text-main'
-          }">${escapeHtml(z)}</button>
-        `;
-      }).join('');
 
       document.getElementById('myRegionGridBody').innerHTML = SEOUL_DISTRICTS.map((dist) => {
         const count = THEATERS.filter((t) => t.district === dist).length;
@@ -4665,16 +4658,28 @@
       const naverUrl = `https://search.naver.com/search.naver?query=${encodeURIComponent('영화 ' + m.title + ' 관람평')}`;
       const watchaUrl = `https://pedia.watcha.com/ko-KR/searches/movies?query=${qEnc}`;
 
+      const allDayShowsForMovie = getShowtimesForDate(state.detailDate).filter((s) => s.movieId === m.id);
+      const distCountMap = new Map();
+      allDayShowsForMovie.forEach((s) => {
+        const th = getTheater(s.theaterId);
+        if (th && th.district) {
+          distCountMap.set(th.district, (distCountMap.get(th.district) || 0) + 1);
+        }
+      });
+      const availableDistricts = Array.from(distCountMap.keys()).sort((a, b) => a.localeCompare(b));
+      const isDistrictSelected = SEOUL_DISTRICTS.includes(state.detailRegion);
+
       const regionButtons = [
         { k: 'all', l: '서울 전체' },
         { k: 'my', l: hasMy ? `📍 ${formatMyRegionShortLabel()}` : '📍 내 지역 설정' },
-        { k: 'fav', l: `★ 관심 (${state.favTheaters.length})` },
-        { k: '강남·동남권', l: '강남·동남' },
-        { k: '도심·용산권', l: '도심·용산' },
-        { k: '홍대·서북권', l: '홍대·서북' },
-        { k: '영등포·서남권', l: '영등포·서남' },
-        { k: '왕십리·동북권', l: '왕십리·동북' }
+        { k: 'fav', l: `★ 관심 (${state.favTheaters.length})` }
       ];
+
+      const cleanDetailMeta = [
+        (m.genres || []).filter((g) => g && g !== '상영작').join(' · '),
+        m.runtime ? `${m.runtime}분` : '',
+        m.releaseDate || ''
+      ].filter(Boolean).join(' · ');
 
       const _detailBox = document.getElementById('movieDetailContent');
       const _prevDetailScroll = _detailBox ? _detailBox.scrollTop : 0;
@@ -4691,7 +4696,7 @@
                 ${m.score > 0 ? `<span class="text-xs font-extrabold text-amber-400">★ ${m.score}%</span>` : ''}
               </div>
               <h3 class="text-base sm:text-lg font-extrabold text-main leading-snug">${escapeHtml(m.title)}</h3>
-              <p class="text-xs text-sub">${escapeHtml((m.genres || []).join(' · '))} · ${m.runtime || 115}분 · ${escapeHtml(m.releaseDate || '')}</p>
+              ${cleanDetailMeta ? `<p class="text-xs text-sub">${escapeHtml(cleanDetailMeta)}</p>` : ''}
               ${Array.isArray(m.awards) && m.awards.length > 0 ? `<div class="flex flex-wrap gap-1 pt-0.5">${m.awards.map((a) => `<span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-extrabold">🏆 ${escapeHtml(a.festival)} ${escapeHtml(a.category || '')} (${a.year})</span>`).join('')}</div>` : ''}
               ${m.bookingRate > 0 ? `<p class="text-xs text-main">예매율 <strong>${m.bookingRate}%</strong></p>` : ''}
             </div>
@@ -4728,14 +4733,17 @@
           </div>
 
           <div class="pt-3 border-t border-subtle space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-sm font-extrabold text-main">상영 영화관</span>
-                <span class="text-[11px] text-sub ml-1.5">${detailCov.theaterCount}곳 · ${detailCov.showCount}회</span>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-sm font-extrabold text-main">상영 영화관</span>
+                  <span class="text-[11px] text-sub ml-1.5">${detailCov.theaterCount}곳 · ${detailCov.showCount}회</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  ${detailCov.brandBreakdown.map((b) => `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${getBrandBadgeStyle(b.brand)}">${escapeHtml(b.brand)} ${b.count}</span>`).join('')}
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-1">
-                ${detailCov.brandBreakdown.map((b) => `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${getBrandBadgeStyle(b.brand)}">${escapeHtml(b.brand)} ${b.count}</span>`).join('')}
-              </div>
+              <p class="text-[11px] text-muted">끝나는 시각은 실제와 조금 다를 수 있으며, 실시간 잔여 좌석은 롯데시네마만 표시됩니다.</p>
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -4752,7 +4760,7 @@
             </div>
 
             <div class="space-y-1.5">
-              <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <div class="flex flex-wrap items-center gap-1.5">
                 ${regionButtons
                   .map((r) => {
                     const active = state.detailRegion === r.k && (r.k !== 'my' || hasMy);
@@ -4761,6 +4769,12 @@
                     }">${escapeHtml(r.l)}</button>`;
                   })
                   .join('')}
+                ${availableDistricts.length > 0 ? `
+                  <select data-detail-district-select="true" aria-label="자치구 선택" class="px-2.5 py-1 rounded-lg text-[11px] font-bold focus:outline-none ${isDistrictSelected ? 'accent-soft-bg accent-border border accent-text' : 'surface-elevated text-sub'}">
+                    <option value="all" ${!isDistrictSelected ? 'selected' : ''}>구 선택</option>
+                    ${availableDistricts.map((d) => `<option value="${escapeHtml(d)}" ${state.detailRegion === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+                  </select>
+                ` : ''}
               </div>
               <div class="flex items-center gap-1">
                 ${[
@@ -5845,6 +5859,14 @@
         }
       });
 
+      document.body.addEventListener('change', (e) => {
+        const distSel = e.target.closest('[data-detail-district-select]');
+        if (distSel) {
+          state.detailRegion = distSel.value || 'all';
+          renderMovieDetailModalBody();
+        }
+      });
+
       // 전역 액션 위임
       document.body.addEventListener('click', (e) => {
         const el = e.target.closest('[data-action]');
@@ -6004,11 +6026,7 @@
             state.myRegionTemp.push(dist);
           }
           renderMyRegionModalContent();
-        } else if (action === 'quick-my-zone') {
-          const z = el.getAttribute('data-zone');
-          const zDists = (ZONE_DISTRICTS_MAP[z] || []).slice(0, 5);
-          state.myRegionTemp = [...zDists];
-          renderMyRegionModalContent();
+
         } else if (action === 'toggle-temp-district') {
           const dist = el.getAttribute('data-district');
           const idx = state.districtModalTemp.indexOf(dist);
