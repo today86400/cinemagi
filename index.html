@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>무비막이 — 영화 통합 시간표</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg-main: #090b10;
@@ -715,6 +715,14 @@
           </details>
           <button type="button" id="resetCustomDataBtn" class="w-full py-2 rounded-xl surface-chip text-muted hover:text-main font-semibold text-[11px]">불러온 JSON 초기화</button>
         </div>
+
+        <div class="p-3.5 rounded-2xl surface-elevated flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-main">모임 입장 잠금</div>
+            <div class="text-[11px] text-sub mt-0.5">공용 기기에서 다시 입장 질문을 띄웁니다</div>
+          </div>
+          <button type="button" id="relockClubGateBtn" class="px-3 py-1.5 rounded-xl surface-card hover:border-strong font-extrabold text-xs text-main">다시 잠그기</button>
+        </div>
       </div>
     </div>
     <!-- 10. 닉네임 모달 -->
@@ -735,7 +743,194 @@
     <div id="toastMessage" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-slate-700 text-white text-xs font-semibold shadow-xl"></div>
   </div>
 
+  <!-- 모임 전용 입장 확인 게이트 -->
+  <div id="clubGateOverlay" class="fixed inset-0 z-[80] flex items-center justify-center p-5 bg-black/90 backdrop-blur-md">
+    <div class="w-full max-w-sm surface-card rounded-3xl p-6 shadow-2xl space-y-5 border border-subtle">
+      <div class="space-y-1.5 text-center">
+        <div class="inline-flex items-center justify-center w-11 h-11 rounded-2xl accent-soft-bg accent-text font-extrabold text-lg mb-1">🎬</div>
+        <div class="text-[11px] font-extrabold accent-text tracking-wide">무비막이 · 멤버 전용</div>
+        <h2 class="text-lg font-extrabold text-main">우리 모임 이름은?</h2>
+        <p class="text-xs text-sub">모임 이름을 입력하면 영화 시간표와 같이 볼래요 게시판이 열립니다.</p>
+      </div>
+      <div class="space-y-2.5">
+        <input
+          type="text"
+          id="clubGateInput"
+          maxlength="24"
+          autocomplete="off"
+          placeholder="정답을 입력해 주세요"
+          class="w-full surface-elevated rounded-2xl px-4 py-3 text-sm font-bold text-main text-center focus:outline-none accent-border"
+        />
+        <p id="clubGateError" class="hidden text-xs font-bold text-rose-400 text-center">정답이 아니에요. 모임 이름을 다시 확인해 주세요!</p>
+        <button
+          type="button"
+          id="clubGateSubmitBtn"
+          class="w-full py-3 rounded-2xl accent-bg font-extrabold text-sm transition hover:opacity-95"
+        >
+          입장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // =========================================================================
+    // 0. 모임 전용 입장 게이트 & 예매 URL 화이트리스트 보안 모듈
+    // =========================================================================
+    const CLUB_GATE_STORAGE_KEY = 'cinemagi_club_token_v1';
+    const EXPECTED_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
+    const ALLOWED_BOOKING_DOMAINS = [
+      'cgv.co.kr',
+      'lottecinema.co.kr',
+      'megabox.co.kr',
+      'cineq.co.kr',
+      'dtryx.com',
+      'icinecube.com',
+      'cinematheque.seoul.kr',
+      'kobis.or.kr',
+      'koreafilm.or.kr',
+      'arirang.go.kr',
+      'indiespace.kr',
+      'kucinema.net',
+      'laikacinema.com',
+      'forest6.co.kr',
+      'monoplex.com',
+      'ohzemidong.co.kr',
+      'jamsilmovie.com',
+      'instagram.com'
+    ];
+
+    // 로컬 file:// 환경 및 구형 브라우저에서도 동작하는 순수 JS SHA-256 폴백
+    function sha256HexSync(asciiOrUtf8Str) {
+      const bytes = Array.from(new TextEncoder().encode(asciiOrUtf8Str));
+      const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      const bitLen = bytes.length * 8;
+      bytes.push(0x80);
+      while ((bytes.length % 64) !== 56) bytes.push(0);
+      const hi = Math.floor(bitLen / 0x100000000);
+      const lo = bitLen >>> 0;
+      bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+      bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+
+      let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+      let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+      const w = new Array(64);
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+      for (let i = 0; i < bytes.length; i += 64) {
+        for (let j = 0; j < 16; j++) {
+          const idx = i + j * 4;
+          w[j] = ((bytes[idx] << 24) | (bytes[idx + 1] << 16) | (bytes[idx + 2] << 8) | bytes[idx + 3]) >>> 0;
+        }
+        for (let j = 16; j < 64; j++) {
+          const s0 = (rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3)) >>> 0;
+          const s1 = (rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10)) >>> 0;
+          w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let j = 0; j < 64; j++) {
+          const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+          const ch = ((e & f) ^ ((~e) & g)) >>> 0;
+          const temp1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+          const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+          const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+      }
+      return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, '0')).join('');
+    }
+
+    async function computeClubHash(answer) {
+      const norm = String(answer || '').trim().normalize('NFC');
+      if (window.crypto && window.crypto.subtle) {
+        try {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+          return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        } catch (e) {}
+      }
+      return sha256HexSync(norm);
+    }
+
+    function getStoredClubToken() {
+      try {
+        return (localStorage.getItem(CLUB_GATE_STORAGE_KEY) || '').trim().toLowerCase();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function isClubUnlocked() {
+      return getStoredClubToken() === EXPECTED_CLUB_TOKEN_HASH;
+    }
+
+    function sanitizeBookingUrl(raw, fallback = 'https://cgv.co.kr/cnm/movieBook/cinema') {
+      const s = String(raw || '').trim();
+      if (!s) return fallback;
+      try {
+        const u = new URL(s);
+        const host = u.hostname.toLowerCase();
+        const isHttpJamsil = u.protocol === 'http:' && (host === 'jamsilmovie.com' || host === 'www.jamsilmovie.com');
+        if (u.protocol !== 'https:' && !isHttpJamsil) return fallback;
+        const allowed = ALLOWED_BOOKING_DOMAINS.some((d) => host === d || host.endsWith('.' + d));
+        return allowed ? u.toString() : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    // 동일 출처 /api/* 요청에만 X-Club-Token 자동 첨부 (외부 도메인 유출 원천 차단)
+    (function installSameOriginApiAuthFetch() {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async function patchedFetch(input, init) {
+        let isInternalApi = false;
+        try {
+          const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+          if (rawUrl.startsWith('/api/')) {
+            isInternalApi = true;
+          } else if (rawUrl && location.origin && location.origin !== 'null') {
+            const resolved = new URL(rawUrl, location.href);
+            if (resolved.origin === location.origin && resolved.pathname.startsWith('/api/')) {
+              isInternalApi = true;
+            }
+          }
+        } catch (e) {}
+
+        if (!isInternalApi) {
+          return nativeFetch(input, init);
+        }
+
+        const nextInit = { ...(init || {}) };
+        const headers = new Headers(nextInit.headers || (typeof input !== 'string' && input?.headers) || undefined);
+        const token = getStoredClubToken();
+        if (token) headers.set('X-Club-Token', token);
+        nextInit.headers = headers;
+
+        const resp = await nativeFetch(input, nextInit);
+        if (resp.status === 403) {
+          try { localStorage.removeItem(CLUB_GATE_STORAGE_KEY); } catch (e) {}
+          const gate = document.getElementById('clubGateOverlay');
+          if (gate) {
+            gate.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+          }
+        }
+        return resp;
+      };
+    })();
+
     // =========================================================================
     // 1. KST 날짜·시각 유틸리티 (자정 이후 새벽 심야 보정 포함)
     // =========================================================================
@@ -2539,7 +2734,7 @@
 
     const _posterHydratingIds = new Set();
     async function hydrateMissingAwardPosters(movieList) {
-      if (location.protocol === 'file:' || !Array.isArray(movieList)) return;
+      if (!isClubUnlocked() || location.protocol === 'file:' || !Array.isArray(movieList)) return;
       const targets = movieList
         .filter((m) => m && !m.posterUrl && !_posterHydratingIds.has(m.id))
         .slice(0, 10);
@@ -2753,7 +2948,7 @@
     }
 
     async function fetchLiveShowtimesForDate(dateCode, forceRefresh = false) {
-      if (!dateCode) return [];
+      if (!dateCode || !isClubUnlocked()) return [];
       if (state.customData && Array.isArray(state.customData.showtimes) && state.customData.showtimes.length > 0) {
         return SHOWTIMES.filter((s) => s.date === dateCode);
       }
@@ -3043,7 +3238,7 @@
     }
 
     async function fetchTogetherBoard(silent = true) {
-      if (location.protocol === 'file:' || TOGETHER_STATE.loading) return;
+      if (!isClubUnlocked() || location.protocol === 'file:' || TOGETHER_STATE.loading) return;
       TOGETHER_STATE.loading = true;
       try {
         const resp = await fetch('/api/together', { cache: 'no-store' });
@@ -3151,7 +3346,7 @@
         district: th?.district || '',
         hall: s.hall || '일반관',
         format: s.format || '2D',
-        url: th?.url || '',
+        url: sanitizeBookingUrl(th?.url || '', ''),
         movieId: mv?.id || s.movieId || '',
         movieTitle: mv?.title || s.movieTitle || '',
         posterUrl: mv?.posterUrl || ''
@@ -3229,7 +3424,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     let toastTimer = null;
@@ -4042,7 +4238,7 @@
                 <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(tid)}" aria-label="관심 영화관" class="w-8 h-8 rounded-full hover:bg-white/5 flex items-center justify-center transition">
                   <i data-lucide="star" class="w-4 h-4 ${isFav ? 'text-amber-400 fill-amber-400' : 'text-sub'}"></i>
                 </button>
-                <a href="${escapeHtml(th?.url || 'https://cgv.co.kr/cnm/movieBook/cinema')}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full border border-strong surface-elevated hover:opacity-90 text-xs font-extrabold text-main">예매</a>
+                <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full border border-strong surface-elevated hover:opacity-90 text-xs font-extrabold text-main">예매</a>
               </div>
             </div>
             <div class="space-y-3">
@@ -4186,7 +4382,7 @@
                       <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(tid)}" aria-label="관심 영화관" class="w-8 h-8 rounded-full hover:bg-white/5 flex items-center justify-center transition">
                         <i data-lucide="star" class="w-4 h-4 ${isFav ? 'text-amber-400 fill-amber-400' : 'text-sub'}"></i>
                       </button>
-                      <a href="${escapeHtml(th?.url || 'https://cgv.co.kr/cnm/movieBook/cinema')}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full border border-strong surface-elevated text-xs font-extrabold text-main">예매</a>
+                      <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full border border-strong surface-elevated text-xs font-extrabold text-main">예매</a>
                     </div>
                   </div>
                   <div class="space-y-4 divide-y divide-slate-700/35">
@@ -4830,7 +5026,7 @@
               MOVIES.find((m) => normTitleKey(m.title) === normTitleKey(it.movieTitle)) || getMovie(it.movieId) || null;
             const th = getTheater(it.theaterId);
             const brand = it.brand || th?.brand || '극장';
-            const bookUrl = it.url || th?.url || 'https://cgv.co.kr/cnm/movieBook/cinema';
+            const bookUrl = sanitizeBookingUrl(it.url || th?.url);
             return `
               <div class="p-3.5 rounded-2xl surface-card space-y-2.5">
                 <div class="flex items-start justify-between gap-3">
@@ -5323,7 +5519,7 @@
               <button type="button" data-action="toggle-like-showtime-modal" data-show-id="${escapeHtml(s.id)}" class="px-3 py-2.5 rounded-xl border ${liked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-bold">
                 ${liked ? '♥ 찜됨' : '♡ 찜'}
               </button>
-              <a href="${escapeHtml(th?.url || 'https://cgv.co.kr/cnm/movieBook/cinema')}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-3 rounded-xl accent-bg font-extrabold text-xs text-center">
+              <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-3 rounded-xl accent-bg font-extrabold text-xs text-center">
                 예매 ↗
               </a>
             </div>
@@ -5620,6 +5816,7 @@
     }
 
     async function autoHydrateTmdbPosters(forceBypassCache = false) {
+      if (!isClubUnlocked()) return;
       const hasDeployedCrawlerShowtimes = Boolean(
         state.customData && Array.isArray(state.customData.showtimes) && state.customData.showtimes.length > 0 && state.customData.fromCrawler
       );
@@ -6575,10 +6772,82 @@
         }
       });
 
-      renderAll();
-      loadAwardsCatalogJson();
-      fetchTogetherBoard(true);
-      autoHydrateTmdbPosters();
+      function bootUnlockedApp() {
+        renderAll();
+        loadAwardsCatalogJson();
+        fetchTogetherBoard(true);
+        autoHydrateTmdbPosters();
+        if (state.activeTab === 'schedule') fetchLiveShowtimesForDate(state.schedDate);
+        if (state.activeTab === 'special') fetchLiveShowtimesForDate(state.specDate);
+      }
+
+      const gateOverlay = document.getElementById('clubGateOverlay');
+      const gateInput = document.getElementById('clubGateInput');
+      const gateError = document.getElementById('clubGateError');
+      const gateSubmitBtn = document.getElementById('clubGateSubmitBtn');
+      const relockBtn = document.getElementById('relockClubGateBtn');
+
+      async function handleClubGateSubmit() {
+        const raw = (gateInput?.value || '').trim();
+        if (!raw) {
+          if (gateError) {
+            gateError.textContent = '모임 이름을 입력해 주세요.';
+            gateError.classList.remove('hidden');
+          }
+          gateInput?.focus();
+          return;
+        }
+        const digest = await computeClubHash(raw);
+        if (digest === EXPECTED_CLUB_TOKEN_HASH) {
+          try {
+            localStorage.setItem(CLUB_GATE_STORAGE_KEY, digest);
+          } catch (e) {}
+          gateError?.classList.add('hidden');
+          gateOverlay?.classList.add('hidden');
+          document.body.classList.remove('overflow-hidden');
+          if (gateInput) gateInput.value = '';
+          bootUnlockedApp();
+          showToast('환영합니다! 입장 확인이 완료되었어요.');
+        } else {
+          if (gateError) {
+            gateError.textContent = '정답이 아니에요. 모임 이름을 다시 확인해 주세요!';
+            gateError.classList.remove('hidden');
+          }
+          gateInput?.select();
+        }
+      }
+
+      gateSubmitBtn?.addEventListener('click', handleClubGateSubmit);
+      gateInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleClubGateSubmit();
+      });
+      gateInput?.addEventListener('input', () => {
+        gateError?.classList.add('hidden');
+      });
+
+      relockBtn?.addEventListener('click', () => {
+        try {
+          localStorage.removeItem(CLUB_GATE_STORAGE_KEY);
+        } catch (e) {}
+        closeAllModals();
+        if (gateOverlay) {
+          gateOverlay.classList.remove('hidden');
+          document.body.classList.add('overflow-hidden');
+          setTimeout(() => gateInput?.focus(), 60);
+        }
+      });
+
+      if (isClubUnlocked()) {
+        gateOverlay?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        bootUnlockedApp();
+      } else {
+        applySettingsToDom();
+        gateOverlay?.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) window.lucide.createIcons();
+        setTimeout(() => gateInput?.focus(), 60);
+      }
 
       // 같이 보기 탭을 열어둔 동안 25초 주기로 가볍게 동기화 + 탭 복귀 시 갱신
       setInterval(() => {

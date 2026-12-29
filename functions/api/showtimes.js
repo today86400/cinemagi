@@ -139,12 +139,57 @@ const KOBIS_BATCHES = {
   '3': KOBIS_SEOUL_THEATERS.slice(45)
 };
 
-function jsonResponse(body, status = 200, extraHeaders = {}) {
+const DEFAULT_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
+
+function buildCorsHeaders(request) {
+  const reqOrigin = request?.headers?.get('Origin') || '';
+  const selfOrigin = request ? new URL(request.url).origin : '';
+  const headers = { Vary: 'Origin' };
+  if (reqOrigin && reqOrigin === selfOrigin) {
+    headers['Access-Control-Allow-Origin'] = selfOrigin;
+    headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Club-Token';
+  }
+  return headers;
+}
+
+async function sha256HexWeb(str) {
+  const bytes = new TextEncoder().encode(String(str || '').trim().normalize('NFC'));
+  const buf = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyClubAccess(request, env) {
+  const reqOrigin = request.headers.get('Origin') || '';
+  const selfOrigin = new URL(request.url).origin;
+  if (reqOrigin && reqOrigin !== selfOrigin) return false;
+  const provided = (request.headers.get('X-Club-Token') || '').trim().toLowerCase();
+  if (!provided) return false;
+  let expected = DEFAULT_CLUB_TOKEN_HASH;
+  if (env && env.CLUB_ANSWER && String(env.CLUB_ANSWER).trim()) {
+    expected = await sha256HexWeb(env.CLUB_ANSWER);
+  }
+  return provided === expected;
+}
+
+export async function onRequestOptions(context) {
+  const { request } = context;
+  const reqOrigin = request.headers.get('Origin') || '';
+  const selfOrigin = new URL(request.url).origin;
+  if (reqOrigin && reqOrigin !== selfOrigin) {
+    return new Response(null, { status: 403 });
+  }
+  return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
+}
+
+function jsonResponse(body, status = 200, extraHeaders = {}, request = null) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
+      ...(request ? buildCorsHeaders(request) : {}),
       ...extraHeaders
     }
   });
@@ -714,6 +759,9 @@ function buildMoviesListFromShowtimes(showtimes, dateParam, lotteMovieMetaByNorm
 
 export async function onRequestGet(context) {
   const { request, env } = context;
+  if (!(await verifyClubAccess(request, env))) {
+    return jsonResponse({ ok: false, code: 'CLUB_AUTH_REQUIRED', error: '모임 입장 확인이 필요합니다.' }, 403, {}, request);
+  }
   const reqUrl = new URL(request.url);
   const dateParam = reqUrl.searchParams.get('date') || getKstTodayYmd();
   const kobisBatchParam = reqUrl.searchParams.get('kobisBatch') || '';
