@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-무비막이 — KOBIS(영화관입장권통합전산망) 기반 서울 CGV · 메가박스 · 씨네Q · 독립·예술영화관 13일치 상영시간표 자동 수집기
-하루 2회(오전 7시, 오후 3시 KST) data/showtimes.json을 갱신하여 초기 응답 속도를 더욱 높여 줍니다.
-(수집 전이거나 아직 캐시가 없는 날짜도 functions/api/showtimes.js의 실시간 KOBIS 배치 폴백으로 즉시 조회됩니다.)
+무비막이 — KOBIS 기반 서울(25개 구) + 경기도(27개 시·군) 전체 상영관 13일 상영시간표 & 초경량 상영유무 인덱스 수집기
+생성 파일:
+ 1) data/availability.json : 날짜 × 극장 × 상영 영화 횟수 요약표 (~150KB, 날짜 클릭 전 '상영 없음' vs '미오픈' 0.01초 판별용)
+ 2) data/days/YYYY-MM-DD_seoul.json & data/days/YYYY-MM-DD_gyeonggi.json : 지역·날짜별 분할 시간표 (대용량 단일 파일 병목 제거)
 """
 
 from __future__ import annotations
@@ -30,81 +31,2576 @@ KOBIS_SCHEDULE_URL = "https://www.kobis.or.kr/kobis/business/mast/thea/findSched
 KOBIS_SCHEDULE_XLS_URL = "https://www.kobis.or.kr/kobis/business/mast/thea/findScheduleXls.do"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-OUTPUT_JSON = ROOT_DIR / "data" / "showtimes.json"
+DATA_DIR = ROOT_DIR / "data"
+DAYS_DIR = DATA_DIR / "days"
+AVAIL_JSON = DATA_DIR / "availability.json"
+LEGACY_JSON = DATA_DIR / "showtimes.json"
 
-# KOBIS 서울 비롯데 상영관 67곳 (CGV 30 + 메가박스 17 + 씨네Q 1 + 독립·예술관 19)
-KOBIS_SEOUL_THEATERS: list[dict[str, str]] = [
-    # CGV (30곳)
-    {"theaCd": "001127", "id": "s01", "name": "CGV 대학로", "brand": "CGV", "district": "종로구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001099", "id": "s02", "name": "CGV 피카디리1958", "brand": "CGV", "district": "종로구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001247", "id": "s06", "name": "CGV 동대문", "brand": "CGV", "district": "중구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001057", "id": "s07", "name": "CGV 명동", "brand": "CGV", "district": "중구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001088", "id": "s12", "name": "CGV 용산아이파크몰", "brand": "CGV", "district": "용산구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0013"},
-    {"theaCd": "001245", "id": "s88", "name": "CINE de CHEF 용산아이파크몰", "brand": "CGV", "district": "용산구", "zone": "도심·용산권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0013"},
-    {"theaCd": "001123", "id": "s14", "name": "CGV 강남", "brand": "CGV", "district": "강남구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0056"},
-    {"theaCd": "001111", "id": "s15", "name": "CGV 압구정", "brand": "CGV", "district": "강남구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001128", "id": "s87", "name": "CINE de CHEF 압구정", "brand": "CGV", "district": "강남구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001186", "id": "s16", "name": "CGV 청담씨네시티", "brand": "CGV", "district": "강남구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0107"},
-    {"theaCd": "001284", "id": "s86", "name": "CGV Salon 서초", "brand": "CGV", "district": "서초구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001230", "id": "s24", "name": "CGV 천호", "brand": "CGV", "district": "강동구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001298", "id": "s25", "name": "CGV 고덕강일", "brand": "CGV", "district": "강동구", "zone": "강남·동남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001222", "id": "s28", "name": "CGV 홍대", "brand": "CGV", "district": "마포구", "zone": "홍대·서북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001283", "id": "s29", "name": "CGV 연남", "brand": "CGV", "district": "마포구", "zone": "홍대·서북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001205", "id": "s35", "name": "CGV 신촌아트레온", "brand": "CGV", "district": "서대문구", "zone": "홍대·서북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001106", "id": "s40", "name": "CGV 불광", "brand": "CGV", "district": "은평구", "zone": "홍대·서북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001158", "id": "s42", "name": "CGV 영등포타임스퀘어", "brand": "CGV", "district": "영등포구", "zone": "영등포·서남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001034", "id": "s43", "name": "CGV 여의도", "brand": "CGV", "district": "영등포구", "zone": "영등포·서남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001017", "id": "s48", "name": "CGV 구로", "brand": "CGV", "district": "구로구", "zone": "영등포·서남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0010"},
-    {"theaCd": "001270", "id": "s53", "name": "CGV 등촌", "brand": "CGV", "district": "강서구", "zone": "영등포·서남권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0230"},
-    {"theaCd": "001154", "id": "s64", "name": "CGV 왕십리", "brand": "CGV", "district": "성동구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0074"},
-    {"theaCd": "001016", "id": "s65", "name": "CGV 강변", "brand": "CGV", "district": "광진구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001251", "id": "s85", "name": "CGV 건대입구", "brand": "CGV", "district": "광진구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001236", "id": "s71", "name": "CGV 상봉", "brand": "CGV", "district": "중랑구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001271", "id": "s74", "name": "CGV 성신여대입구", "brand": "CGV", "district": "성북구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001124", "id": "s76", "name": "CGV 미아", "brand": "CGV", "district": "강북구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001257", "id": "s77", "name": "CGV 수유", "brand": "CGV", "district": "강북구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001289", "id": "s79", "name": "CGV 방학", "brand": "CGV", "district": "도봉구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema"},
-    {"theaCd": "001203", "id": "s80", "name": "CGV 중계", "brand": "CGV", "district": "노원구", "zone": "왕십리·동북권", "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0131"},
-    # 메가박스 (17곳)
-    {"theaCd": "001003", "id": "s17", "name": "메가박스 코엑스", "brand": "메가박스", "district": "강남구", "zone": "강남·동남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1351"},
-    {"theaCd": "001101", "id": "s20", "name": "메가박스 강남", "brand": "메가박스", "district": "서초구", "zone": "강남·동남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1372"},
-    {"theaCd": "001030", "id": "s21", "name": "메가박스 센트럴", "brand": "메가박스", "district": "서초구", "zone": "강남·동남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1371"},
-    {"theaCd": "001241", "id": "s23", "name": "메가박스 송파파크하비오", "brand": "메가박스", "district": "송파구", "zone": "강남·동남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1381"},
-    {"theaCd": "001258", "id": "s27", "name": "메가박스 강동", "brand": "메가박스", "district": "강동구", "zone": "강남·동남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1341"},
-    {"theaCd": "001272", "id": "s31", "name": "메가박스 홍대", "brand": "메가박스", "district": "마포구", "zone": "홍대·서북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1212"},
-    {"theaCd": "001267", "id": "s32", "name": "메가박스 상암월드컵경기장", "brand": "메가박스", "district": "마포구", "zone": "홍대·서북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1211"},
-    {"theaCd": "001117", "id": "s36", "name": "메가박스 신촌", "brand": "메가박스", "district": "서대문구", "zone": "홍대·서북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1202"},
-    {"theaCd": "001246", "id": "s54", "name": "메가박스 마곡", "brand": "메가박스", "district": "강서구", "zone": "영등포·서남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1572"},
-    {"theaCd": "001228", "id": "s55", "name": "메가박스 화곡", "brand": "메가박스", "district": "강서구", "zone": "영등포·서남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1571"},
-    {"theaCd": "001112", "id": "s56", "name": "메가박스 목동", "brand": "메가박스", "district": "양천구", "zone": "영등포·서남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1581"},
-    {"theaCd": "001291", "id": "s57", "name": "메가박스 더 부티크 목동현대백화점", "brand": "메가박스", "district": "양천구", "zone": "영등포·서남권", "url": "https://www.megabox.co.kr/theater/time"},
-    {"theaCd": "001125", "id": "s58", "name": "메가박스 이수", "brand": "메가박스", "district": "동작구", "zone": "영등포·서남권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1561"},
-    {"theaCd": "001299", "id": "s67", "name": "메가박스 구의이스트폴", "brand": "메가박스", "district": "광진구", "zone": "왕십리·동북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=0090"},
-    {"theaCd": "001268", "id": "s68", "name": "메가박스 군자", "brand": "메가박스", "district": "광진구", "zone": "왕십리·동북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1431"},
-    {"theaCd": "001159", "id": "s73", "name": "메가박스 상봉", "brand": "메가박스", "district": "중랑구", "zone": "왕십리·동북권", "url": "https://www.megabox.co.kr/theater/time?brchNo=1311"},
-    {"theaCd": "001243", "id": "s89", "name": "메가박스 창동", "brand": "메가박스", "district": "도봉구", "zone": "왕십리·동북권", "url": "https://www.megabox.co.kr/theater/time"},
-    # 씨네Q (1곳)
-    {"theaCd": "001248", "id": "s46", "name": "씨네Q 신도림", "brand": "씨네Q", "district": "구로구", "zone": "영등포·서남권", "url": "https://www.cineq.co.kr/Theater/Location?TheaterCode=1001"},
-    # 독립·예술·특수관 (19곳)
-    {"theaCd": "001083", "id": "s03", "name": "씨네큐브 광화문", "brand": "독립·기타", "district": "종로구", "zone": "도심·용산권", "url": "https://www.icinecube.com/"},
-    {"theaCd": "001237", "id": "s04", "name": "에무시네마", "brand": "독립·기타", "district": "종로구", "zone": "도심·용산권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001227", "id": "s05", "name": "실버영화관", "brand": "독립·기타", "district": "종로구", "zone": "도심·용산권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001103", "id": "s90", "name": "허리우드클래식", "brand": "독립·기타", "district": "종로구", "zone": "도심·용산권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001062", "id": "s10", "name": "서울아트시네마", "brand": "독립·기타", "district": "중구", "zone": "도심·용산권", "url": "https://www.cinematheque.seoul.kr/"},
-    {"theaCd": "001300", "id": "s91", "name": "서울영화센터", "brand": "독립·기타", "district": "중구", "zone": "도심·용산권", "url": "https://www.kobis.or.kr/"},
-    {"theaCd": "001242", "id": "s92", "name": "픽처하우스", "brand": "독립·기타", "district": "강남구", "zone": "강남·동남권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001301", "id": "s93", "name": "모노플렉스 강남", "brand": "독립·기타", "district": "강남구", "zone": "강남·동남권", "url": "https://www.monoplex.com/"},
-    {"theaCd": "001126", "id": "s95", "name": "잠실자동차극장", "brand": "독립·기타", "district": "송파구", "zone": "강남·동남권", "url": "http://www.jamsilmovie.com/"},
-    {"theaCd": "001146", "id": "s33", "name": "KT&G 상상마당시네마 홍대", "brand": "독립·기타", "district": "마포구", "zone": "홍대·서북권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001193", "id": "s34", "name": "인디스페이스", "brand": "독립·기타", "district": "마포구", "zone": "홍대·서북권", "url": "https://indiespace.kr/"},
-    {"theaCd": "001297", "id": "s94", "name": "베스트슬립 시네마 앳 라이즈", "brand": "독립·기타", "district": "마포구", "zone": "홍대·서북권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001148", "id": "s37", "name": "아트하우스 모모", "brand": "독립·기타", "district": "서대문구", "zone": "홍대·서북권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001282", "id": "s38", "name": "라이카시네마", "brand": "독립·기타", "district": "서대문구", "zone": "홍대·서북권", "url": "https://laikacinema.com/"},
-    {"theaCd": "001149", "id": "s39", "name": "필름포럼", "brand": "독립·기타", "district": "서대문구", "zone": "홍대·서북권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001197", "id": "s59", "name": "아트나인", "brand": "독립·기타", "district": "동작구", "zone": "영등포·서남권", "url": "https://www.dtryx.com/"},
-    {"theaCd": "001166", "id": "s69", "name": "KU시네마테크", "brand": "독립·기타", "district": "광진구", "zone": "왕십리·동북권", "url": "https://kucinema.net/"},
-    {"theaCd": "001098", "id": "s75", "name": "아리랑시네센터", "brand": "독립·기타", "district": "성북구", "zone": "왕십리·동북권", "url": "https://cine.arirang.go.kr/"},
-    {"theaCd": "001240", "id": "s83", "name": "더숲 아트시네마", "brand": "독립·기타", "district": "노원구", "zone": "왕십리·동북권", "url": "https://www.forest6.co.kr/"},
+MASTER_THEATERS: list[dict[str, Any]] = [
+  {
+    "id": "s01",
+    "theaCd": "001127",
+    "name": "CGV 대학로",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s02",
+    "theaCd": "001099",
+    "name": "CGV 피카디리1958",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s03",
+    "theaCd": "001083",
+    "name": "씨네큐브 광화문",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://www.icinecube.com/"
+  },
+  {
+    "id": "s04",
+    "theaCd": "001237",
+    "name": "에무시네마",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s05",
+    "theaCd": "001227",
+    "name": "실버영화관",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s06",
+    "theaCd": "001247",
+    "name": "CGV 동대문",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s07",
+    "theaCd": "001057",
+    "name": "CGV 명동",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s08",
+    "theaCd": "001102",
+    "extraTheaCds": [
+      "001105"
+    ],
+    "lotteId": "1001",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 에비뉴엘(명동)",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1001"
+  },
+  {
+    "id": "s09",
+    "theaCd": "",
+    "name": "메가박스 동대문",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1003"
+  },
+  {
+    "id": "s10",
+    "theaCd": "001062",
+    "name": "서울아트시네마",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://www.cinematheque.seoul.kr/"
+  },
+  {
+    "id": "s11",
+    "theaCd": "",
+    "name": "충무로영상센터 오!재미동",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://www.ohzemidong.co.kr/"
+  },
+  {
+    "id": "s12",
+    "theaCd": "001088",
+    "name": "CGV 용산아이파크몰",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "용산구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s13",
+    "theaCd": "001208",
+    "lotteId": "1013",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 용산",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "용산구",
+    "zone": "도심·용산권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1014"
+  },
+  {
+    "id": "s14",
+    "theaCd": "001123",
+    "name": "CGV 강남",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s15",
+    "theaCd": "001111",
+    "name": "CGV 압구정",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s16",
+    "theaCd": "001186",
+    "name": "CGV 청담씨네시티",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s17",
+    "theaCd": "001003",
+    "name": "메가박스 코엑스",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1351"
+  },
+  {
+    "id": "s18",
+    "theaCd": "001277",
+    "lotteId": "1023",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 도곡",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1023"
+  },
+  {
+    "id": "s19",
+    "theaCd": "",
+    "name": "KT&G 상상마당시네마 대치",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s20",
+    "theaCd": "001101",
+    "name": "메가박스 강남",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "서초구",
+    "zone": "강남·동남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1372"
+  },
+  {
+    "id": "s21",
+    "theaCd": "001030",
+    "name": "메가박스 센트럴",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "서초구",
+    "zone": "강남·동남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1371"
+  },
+  {
+    "id": "s22",
+    "theaCd": "001224",
+    "extraTheaCds": [
+      "001225"
+    ],
+    "lotteId": "1016",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 월드타워",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "송파구",
+    "zone": "강남·동남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1016"
+  },
+  {
+    "id": "s23",
+    "theaCd": "001241",
+    "name": "메가박스 송파파크하비오",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "송파구",
+    "zone": "강남·동남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1381"
+  },
+  {
+    "id": "s24",
+    "theaCd": "001230",
+    "name": "CGV 천호",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강동구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s25",
+    "theaCd": "001298",
+    "name": "CGV 고덕강일",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강동구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s26",
+    "theaCd": "001096",
+    "lotteId": "9010",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 강동",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "강동구",
+    "zone": "강남·동남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=9010"
+  },
+  {
+    "id": "s27",
+    "theaCd": "001258",
+    "name": "메가박스 강동",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "강동구",
+    "zone": "강남·동남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1341"
+  },
+  {
+    "id": "s28",
+    "theaCd": "001222",
+    "name": "CGV 홍대",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s29",
+    "theaCd": "001283",
+    "name": "CGV 연남",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s30",
+    "theaCd": "001144",
+    "lotteId": "1005",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 홍대입구",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1005"
+  },
+  {
+    "id": "s31",
+    "theaCd": "001272",
+    "name": "메가박스 홍대",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1212"
+  },
+  {
+    "id": "s32",
+    "theaCd": "001267",
+    "name": "메가박스 상암월드컵경기장",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1211"
+  },
+  {
+    "id": "s33",
+    "theaCd": "001146",
+    "name": "KT&G 상상마당시네마 홍대",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s34",
+    "theaCd": "001193",
+    "name": "인디스페이스",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://indiespace.kr/"
+  },
+  {
+    "id": "s35",
+    "theaCd": "001205",
+    "name": "CGV 신촌아트레온",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "서대문구",
+    "zone": "홍대·서북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s36",
+    "theaCd": "001117",
+    "name": "메가박스 신촌",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "서대문구",
+    "zone": "홍대·서북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1202"
+  },
+  {
+    "id": "s37",
+    "theaCd": "001148",
+    "name": "아트하우스 모모",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "서대문구",
+    "zone": "홍대·서북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s38",
+    "theaCd": "001282",
+    "name": "라이카시네마",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "서대문구",
+    "zone": "홍대·서북권",
+    "url": "https://laikacinema.com/"
+  },
+  {
+    "id": "s39",
+    "theaCd": "001149",
+    "name": "필름포럼",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "서대문구",
+    "zone": "홍대·서북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s40",
+    "theaCd": "001106",
+    "name": "CGV 불광",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "은평구",
+    "zone": "홍대·서북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s41",
+    "theaCd": "001239",
+    "lotteId": "1021",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 은평(롯데몰)",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "은평구",
+    "zone": "홍대·서북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1021"
+  },
+  {
+    "id": "s42",
+    "theaCd": "001158",
+    "name": "CGV 영등포타임스퀘어",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "영등포구",
+    "zone": "영등포·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s43",
+    "theaCd": "001034",
+    "name": "CGV 여의도",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "영등포구",
+    "zone": "영등포·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s44",
+    "theaCd": "001104",
+    "lotteId": "1002",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 영등포",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "영등포구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1002"
+  },
+  {
+    "id": "s45",
+    "theaCd": "",
+    "name": "쇼타임즈",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "영등포구",
+    "zone": "영등포·서남권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s46",
+    "theaCd": "001248",
+    "name": "씨네Q 신도림",
+    "brand": "씨네Q",
+    "region": "서울",
+    "district": "구로구",
+    "zone": "영등포·서남권",
+    "url": "https://www.cineq.co.kr/Theater/Location?TheaterCode=1001"
+  },
+  {
+    "id": "s47",
+    "theaCd": "001217",
+    "lotteId": "1015",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 신도림",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "구로구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1015"
+  },
+  {
+    "id": "s48",
+    "theaCd": "001017",
+    "name": "CGV 구로",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "구로구",
+    "zone": "영등포·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s49",
+    "theaCd": "001202",
+    "lotteId": "1012",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 가산디지털",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "금천구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1013"
+  },
+  {
+    "id": "s50",
+    "theaCd": "001226",
+    "lotteId": "1017",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 독산",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "금천구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1017"
+  },
+  {
+    "id": "s51",
+    "theaCd": "001188",
+    "extraTheaCds": [
+      "001189"
+    ],
+    "lotteId": "1009",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 김포공항",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "강서구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1009"
+  },
+  {
+    "id": "s52",
+    "theaCd": "001234",
+    "lotteId": "1018",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 가양",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "강서구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1018"
+  },
+  {
+    "id": "s53",
+    "theaCd": "001270",
+    "name": "CGV 등촌",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강서구",
+    "zone": "영등포·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s54",
+    "theaCd": "001246",
+    "name": "메가박스 마곡",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "강서구",
+    "zone": "영등포·서남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1572"
+  },
+  {
+    "id": "s55",
+    "theaCd": "001228",
+    "name": "메가박스 화곡",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "강서구",
+    "zone": "영등포·서남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1571"
+  },
+  {
+    "id": "s56",
+    "theaCd": "001112",
+    "name": "메가박스 목동",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "양천구",
+    "zone": "영등포·서남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1581"
+  },
+  {
+    "id": "s57",
+    "theaCd": "001291",
+    "name": "메가박스 더 부티크 목동현대백화점",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "양천구",
+    "zone": "영등포·서남권",
+    "url": "https://www.megabox.co.kr/"
+  },
+  {
+    "id": "s58",
+    "theaCd": "001125",
+    "name": "메가박스 이수",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "동작구",
+    "zone": "영등포·서남권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1561"
+  },
+  {
+    "id": "s59",
+    "theaCd": "001197",
+    "name": "아트나인",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "동작구",
+    "zone": "영등포·서남권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s60",
+    "theaCd": "001290",
+    "lotteId": "1024",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 신대방(구로디지털역)",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "동작구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1024"
+  },
+  {
+    "id": "s61",
+    "theaCd": "001198",
+    "lotteId": "1014",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 서울대입구",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "관악구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1012"
+  },
+  {
+    "id": "s62",
+    "theaCd": "001155",
+    "lotteId": "1007",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 신림",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "관악구",
+    "zone": "영등포·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1007"
+  },
+  {
+    "id": "s63",
+    "theaCd": "",
+    "name": "자체휴강시네마",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "관악구",
+    "zone": "영등포·서남권",
+    "url": "https://www.instagram.com/"
+  },
+  {
+    "id": "s64",
+    "theaCd": "001154",
+    "name": "CGV 왕십리",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "성동구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s65",
+    "theaCd": "001016",
+    "name": "CGV 강변",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s66",
+    "theaCd": "001121",
+    "extraTheaCds": [
+      "001122"
+    ],
+    "lotteId": "1004",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 건대입구",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1004"
+  },
+  {
+    "id": "s67",
+    "theaCd": "001299",
+    "name": "메가박스 구의이스트폴",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=0090"
+  },
+  {
+    "id": "s68",
+    "theaCd": "001268",
+    "name": "메가박스 군자",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1431"
+  },
+  {
+    "id": "s69",
+    "theaCd": "001166",
+    "name": "KU시네마테크",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://kucinema.net/"
+  },
+  {
+    "id": "s70",
+    "theaCd": "001164",
+    "lotteId": "1008",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 청량리",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "동대문구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1008"
+  },
+  {
+    "id": "s71",
+    "theaCd": "001236",
+    "name": "CGV 상봉",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "중랑구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s72",
+    "theaCd": "001281",
+    "lotteId": "9083",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 중랑",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "중랑구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=9083"
+  },
+  {
+    "id": "s73",
+    "theaCd": "001159",
+    "name": "메가박스 상봉",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "중랑구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.megabox.co.kr/theater/time?brchNo=1311"
+  },
+  {
+    "id": "s74",
+    "theaCd": "001271",
+    "name": "CGV 성신여대입구",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "성북구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s75",
+    "theaCd": "001098",
+    "name": "아리랑시네센터",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "성북구",
+    "zone": "왕십리·동북권",
+    "url": "https://cine.arirang.go.kr/"
+  },
+  {
+    "id": "s76",
+    "theaCd": "001124",
+    "name": "CGV 미아",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강북구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s77",
+    "theaCd": "001257",
+    "name": "CGV 수유",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강북구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s78",
+    "theaCd": "001244",
+    "lotteId": "1022",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 수유",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "강북구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1022"
+  },
+  {
+    "id": "s79",
+    "theaCd": "001289",
+    "name": "CGV 방학",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "도봉구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s80",
+    "theaCd": "001203",
+    "name": "CGV 중계",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "노원구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s81",
+    "theaCd": "001109",
+    "lotteId": "1003",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 노원",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "노원구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1003"
+  },
+  {
+    "id": "s82",
+    "theaCd": "001235",
+    "lotteId": "1019",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 수락산",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "노원구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1019"
+  },
+  {
+    "id": "s83",
+    "theaCd": "001240",
+    "name": "더숲 아트시네마",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "노원구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.forest6.co.kr/"
+  },
+  {
+    "id": "s84",
+    "theaCd": "",
+    "name": "한국영상자료원 시네마테크KOFA",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.koreafilm.or.kr/"
+  },
+  {
+    "id": "s88",
+    "theaCd": "001245",
+    "name": "CINE de CHEF 용산아이파크몰",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "용산구",
+    "zone": "도심·용산권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema?siteNo=0013"
+  },
+  {
+    "id": "s87",
+    "theaCd": "001128",
+    "name": "CINE de CHEF 압구정",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s86",
+    "theaCd": "001284",
+    "name": "CGV Salon 서초",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "서초구",
+    "zone": "강남·동남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s85",
+    "theaCd": "001251",
+    "name": "CGV 건대입구",
+    "brand": "CGV",
+    "region": "서울",
+    "district": "광진구",
+    "zone": "왕십리·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "s89",
+    "theaCd": "001243",
+    "name": "메가박스 창동",
+    "brand": "메가박스",
+    "region": "서울",
+    "district": "도봉구",
+    "zone": "왕십리·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "s90",
+    "theaCd": "001103",
+    "name": "허리우드클래식",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "종로구",
+    "zone": "도심·용산권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s91",
+    "theaCd": "001300",
+    "name": "서울영화센터",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "중구",
+    "zone": "도심·용산권",
+    "url": "https://www.kobis.or.kr/"
+  },
+  {
+    "id": "s92",
+    "theaCd": "001242",
+    "name": "픽처하우스",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s93",
+    "theaCd": "001301",
+    "name": "모노플렉스 강남",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "강남구",
+    "zone": "강남·동남권",
+    "url": "https://www.monoplex.com/"
+  },
+  {
+    "id": "s95",
+    "theaCd": "001126",
+    "name": "잠실자동차극장",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "송파구",
+    "zone": "강남·동남권",
+    "url": "http://www.jamsilmovie.com/"
+  },
+  {
+    "id": "s94",
+    "theaCd": "001297",
+    "name": "베스트슬립 시네마 앳 라이즈",
+    "brand": "독립·기타",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "s96",
+    "theaCd": "001195",
+    "lotteId": "1010",
+    "lotteDiv": "1|0001",
+    "name": "롯데시네마 합정",
+    "brand": "롯데시네마",
+    "region": "서울",
+    "district": "마포구",
+    "zone": "홍대·서북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1010"
+  },
+  {
+    "id": "g001",
+    "theaCd": "002247",
+    "name": "1939시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "가평군",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g002",
+    "theaCd": "002283",
+    "name": "조종시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "가평군",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g003",
+    "theaCd": "002291",
+    "name": "글로스터 호텔 킨텍스 x 모노플렉스",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g004",
+    "theaCd": "002059",
+    "lotteId": "9095",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 라페스타(일산)",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9095"
+  },
+  {
+    "id": "g005",
+    "theaCd": "002229",
+    "name": "메가박스 고양스타필드",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g006",
+    "theaCd": "002222",
+    "name": "메가박스 백석벨라시타",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g007",
+    "theaCd": "002180",
+    "name": "메가박스 킨텍스",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g008",
+    "theaCd": "002296",
+    "name": "CGV 고양백석",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g009",
+    "theaCd": "002261",
+    "name": "CGV 고양행신",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g010",
+    "theaCd": "002126",
+    "name": "CGV 일산",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g011",
+    "theaCd": "002209",
+    "name": "CGV 화정",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "고양시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g012",
+    "theaCd": "002063",
+    "lotteId": "9132",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 광명",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "광명시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9132"
+  },
+  {
+    "id": "g013",
+    "theaCd": "002050",
+    "lotteId": "3025",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 광명아울렛",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "광명시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3025"
+  },
+  {
+    "id": "g014",
+    "theaCd": "002289",
+    "name": "메가박스 광명소하",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "광명시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g015",
+    "theaCd": "002281",
+    "name": "메가박스 광명AK플라자",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "광명시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g016",
+    "theaCd": "002287",
+    "name": "CGV 광명역",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "광명시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g017",
+    "theaCd": "002312",
+    "name": "멜리에스 빈티지 시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "광주시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g018",
+    "theaCd": "002231",
+    "name": "CGV 경기광주",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "광주시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g019",
+    "theaCd": "002055",
+    "lotteId": "3026",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 구리아울렛",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "구리시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3026"
+  },
+  {
+    "id": "g020",
+    "theaCd": "002220",
+    "name": "CGV 구리",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "구리시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g021",
+    "theaCd": "002300",
+    "name": "CGV 구리갈매",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "구리시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g022",
+    "theaCd": "002216",
+    "lotteId": "3031",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 산본피트인",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "군포시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3031"
+  },
+  {
+    "id": "g023",
+    "theaCd": "002290",
+    "name": "메가박스 금정AK플라자",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "군포시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g024",
+    "theaCd": "002240",
+    "name": "메가박스 김포한강신도시",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "김포시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g025",
+    "theaCd": "002304",
+    "name": "포포시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "김포시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g026",
+    "theaCd": "002273",
+    "name": "CGV 김포",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "김포시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g027",
+    "theaCd": "002048",
+    "name": "CGV 김포운양",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "김포시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g028",
+    "theaCd": "002041",
+    "name": "CGV 김포한강",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "김포시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g029",
+    "theaCd": "002035",
+    "name": "롯데시네마 마석",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Ticketing"
+  },
+  {
+    "id": "g030",
+    "theaCd": "002272",
+    "lotteId": "3046",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 별내",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3046"
+  },
+  {
+    "id": "g031",
+    "theaCd": "002184",
+    "lotteId": "3010",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 진접",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3010"
+  },
+  {
+    "id": "g032",
+    "theaCd": "002269",
+    "name": "메가박스 남양주현대아울렛 스페이스원",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g033",
+    "theaCd": "002054",
+    "name": "메가박스 별내",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g034",
+    "theaCd": "002122",
+    "name": "메가박스 평내호평역",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g035",
+    "theaCd": "002308",
+    "name": "씨네Q 남양주다산점",
+    "brand": "씨네Q",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.cineq.co.kr/"
+  },
+  {
+    "id": "g036",
+    "theaCd": "002297",
+    "name": "CGV 남양주 화도",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g037",
+    "theaCd": "002292",
+    "name": "CGV 다산",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "남양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g038",
+    "theaCd": "002074",
+    "name": "동광극장(구 문화극장3관)",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "동두천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g039",
+    "theaCd": "002073",
+    "name": "문화극장 1관",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "동두천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g040",
+    "theaCd": "002286",
+    "name": "문화극장 2관",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "동두천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g041",
+    "theaCd": "002301",
+    "name": "CGV 동두천",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "동두천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g042",
+    "theaCd": "002187",
+    "lotteId": "3011",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 부천(신중동역)",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3011"
+  },
+  {
+    "id": "g043",
+    "theaCd": "002252",
+    "name": "메가박스 부천스타필드시티",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g044",
+    "theaCd": "002057",
+    "name": "CGV 부천",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g045",
+    "theaCd": "002045",
+    "name": "CGV 부천역",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g046",
+    "theaCd": "002258",
+    "name": "CGV 부천옥길",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g047",
+    "theaCd": "002150",
+    "name": "CGV 소풍",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g048",
+    "theaCd": "002113",
+    "name": "CGV 역곡",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "부천시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g049",
+    "theaCd": "002244",
+    "lotteId": "3041",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 성남중앙",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3041"
+  },
+  {
+    "id": "g050",
+    "theaCd": "002230",
+    "lotteId": "3037",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 위례",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3037"
+  },
+  {
+    "id": "g051",
+    "theaCd": "002213",
+    "lotteId": "3047",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 판교",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3047"
+  },
+  {
+    "id": "g052",
+    "theaCd": "002102",
+    "name": "메가박스 분당",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g053",
+    "theaCd": "002112",
+    "name": "메가박스 성남모란",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g054",
+    "theaCd": "002047",
+    "name": "CGV 서현",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g055",
+    "theaCd": "002011",
+    "name": "CGV 야탑",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g056",
+    "theaCd": "002010",
+    "name": "CGV 오리",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "성남시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g057",
+    "theaCd": "002085",
+    "lotteId": "3030",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 광교",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3030"
+  },
+  {
+    "id": "g058",
+    "theaCd": "002264",
+    "lotteId": "9130",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 북수원",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9130"
+  },
+  {
+    "id": "g059",
+    "theaCd": "002249",
+    "lotteId": "3043",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 서수원",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3043"
+  },
+  {
+    "id": "g060",
+    "theaCd": "002049",
+    "lotteId": "3024",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 수원",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3024"
+  },
+  {
+    "id": "g061",
+    "theaCd": "002007",
+    "name": "메가박스 수원",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g062",
+    "theaCd": "002037",
+    "name": "메가박스 수원남문",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g063",
+    "theaCd": "002309",
+    "name": "메가박스 수원스타필드",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g064",
+    "theaCd": "002306",
+    "name": "메가박스 수원인계",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g065",
+    "theaCd": "002303",
+    "name": "메가박스 수원AK플라자",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g066",
+    "theaCd": "002259",
+    "name": "CGV 광교",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g067",
+    "theaCd": "002116",
+    "name": "CGV 동수원",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "수원시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g068",
+    "theaCd": "002182",
+    "lotteId": "9088",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 시화",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "시흥시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9088"
+  },
+  {
+    "id": "g069",
+    "theaCd": "002282",
+    "lotteId": "3049",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 시흥장현",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "시흥시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3049"
+  },
+  {
+    "id": "g070",
+    "theaCd": "002228",
+    "name": "메가박스 시흥배곧",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "시흥시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g071",
+    "theaCd": "002265",
+    "name": "메가박스 시흥정왕",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "시흥시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g072",
+    "theaCd": "002233",
+    "name": "CGV 배곧",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "시흥시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g073",
+    "theaCd": "002124",
+    "lotteId": "3012",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 센트럴락(안산)",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3012"
+  },
+  {
+    "id": "g074",
+    "theaCd": "002106",
+    "extraTheaCds": [
+      "002107"
+    ],
+    "lotteId": "3004",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 안산",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3004"
+  },
+  {
+    "id": "g075",
+    "theaCd": "002068",
+    "lotteId": "3028",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 안산고잔",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3028"
+  },
+  {
+    "id": "g076",
+    "theaCd": "002087",
+    "name": "메가박스 안산중앙",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g077",
+    "theaCd": "002211",
+    "name": "명화극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g078",
+    "theaCd": "002118",
+    "extraTheaCds": [
+      "002107"
+    ],
+    "name": "CGV 안산",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "안산시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g079",
+    "theaCd": "001207",
+    "lotteId": "9106",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 안성",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9106"
+  },
+  {
+    "id": "g080",
+    "theaCd": "002268",
+    "name": "메가박스 안성스타필드",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "안성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g081",
+    "theaCd": "002236",
+    "name": "CGV 안성",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "안성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g082",
+    "theaCd": "002217",
+    "lotteId": "3032",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 안양일번가",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안양시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3032"
+  },
+  {
+    "id": "g083",
+    "theaCd": "002204",
+    "extraTheaCds": [
+      "002205"
+    ],
+    "lotteId": "3018",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 평촌(범계역)",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안양시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3018"
+  },
+  {
+    "id": "g084",
+    "theaCd": "002214",
+    "name": "CGV 범계",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "안양시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g085",
+    "theaCd": "002179",
+    "extraTheaCds": [
+      "002205"
+    ],
+    "name": "CGV 평촌",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "안양시",
+    "zone": "부천·안양·서남권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g086",
+    "theaCd": "002257",
+    "name": "장흥자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g087",
+    "theaCd": "002260",
+    "name": "CGV 양주옥정",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "양주시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g088",
+    "theaCd": "002189",
+    "name": "양평시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "양평군",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g089",
+    "theaCd": "002310",
+    "name": "메가박스 동탄역점",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "오산시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g090",
+    "theaCd": "002253",
+    "name": "CGV 오산중앙",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "오산시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g091",
+    "theaCd": "002251",
+    "lotteId": "3044",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 수지",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3044"
+  },
+  {
+    "id": "g092",
+    "theaCd": "002238",
+    "lotteId": "3039",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 용인기흥",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3039"
+  },
+  {
+    "id": "g093",
+    "theaCd": "002246",
+    "lotteId": "3040",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 용인역북",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3040"
+  },
+  {
+    "id": "g094",
+    "theaCd": "002262",
+    "name": "메가박스 용인기흥",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g095",
+    "theaCd": "002245",
+    "name": "메가박스 용인테크노밸리",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g096",
+    "theaCd": "002237",
+    "name": "씨네Q 광교상현",
+    "brand": "씨네Q",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.cineq.co.kr/"
+  },
+  {
+    "id": "g097",
+    "theaCd": "002241",
+    "name": "한국민속촌 자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g098",
+    "theaCd": "002279",
+    "name": "CGV 기흥",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g099",
+    "theaCd": "002188",
+    "name": "CGV 동백",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g100",
+    "theaCd": "002125",
+    "name": "CGV 신세계경기",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g101",
+    "theaCd": "002232",
+    "name": "CGV 용인",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g102",
+    "theaCd": "002294",
+    "name": "CGV DRIVE IN 용인크랙사이드",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "용인시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g103",
+    "theaCd": "002221",
+    "lotteId": "3033",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 의정부민락",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "의정부시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3033"
+  },
+  {
+    "id": "g104",
+    "theaCd": "002218",
+    "name": "메가박스 의정부민락",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "의정부시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g105",
+    "theaCd": "001192",
+    "name": "CGV 의정부",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "의정부시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g106",
+    "theaCd": "002061",
+    "name": "CGV 이천",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "이천시",
+    "zone": "성남·용인·수원권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g107",
+    "theaCd": "002302",
+    "lotteId": "9113",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 파주롯데아울렛",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9113"
+  },
+  {
+    "id": "g108",
+    "theaCd": "002266",
+    "lotteId": "9126",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 파주야당",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9126"
+  },
+  {
+    "id": "g109",
+    "theaCd": "002225",
+    "lotteId": "3034",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 파주운정",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3034"
+  },
+  {
+    "id": "g110",
+    "theaCd": "002052",
+    "name": "메가박스 파주금촌",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g111",
+    "theaCd": "002226",
+    "name": "메가박스 파주운정",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g112",
+    "theaCd": "001280",
+    "name": "밀크북 바이 모노플렉스",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g113",
+    "theaCd": "002149",
+    "name": "자유로자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g114",
+    "theaCd": "002254",
+    "name": "퍼스트가든 자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g115",
+    "theaCd": "002219",
+    "name": "헤이리시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g116",
+    "theaCd": "002046",
+    "name": "CGV 파주문산",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g117",
+    "theaCd": "002313",
+    "name": "CGV 파주운정",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "파주시",
+    "zone": "고양·파주·김포권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g118",
+    "theaCd": "002175",
+    "lotteId": "3029",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 송탄",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3029"
+  },
+  {
+    "id": "g119",
+    "theaCd": "002042",
+    "name": "메가박스 평택비전",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g120",
+    "theaCd": "002140",
+    "name": "평택호자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g121",
+    "theaCd": "002176",
+    "name": "CGV 평택",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g122",
+    "theaCd": "002284",
+    "name": "CGV 평택고덕",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g123",
+    "theaCd": "002200",
+    "name": "CGV 평택소사",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "평택시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g124",
+    "theaCd": "002154",
+    "name": "광릉수목원자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "포천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g125",
+    "theaCd": "002248",
+    "name": "포천자동차극장",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "포천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g126",
+    "theaCd": "002255",
+    "name": "포천클라우드시네마",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "포천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g127",
+    "theaCd": "002263",
+    "name": "CGV 포천",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "포천시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g128",
+    "theaCd": "002275",
+    "lotteId": "9129",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 하남미사",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "하남시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9129"
+  },
+  {
+    "id": "g129",
+    "theaCd": "002235",
+    "name": "메가박스 미사강변",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "하남시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g130",
+    "theaCd": "002223",
+    "name": "메가박스 하남스타필드",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "하남시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g131",
+    "theaCd": "002243",
+    "name": "CGV 스타필드시티위례",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "하남시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g132",
+    "theaCd": "002270",
+    "name": "CGV 하남미사",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "하남시",
+    "zone": "하남·남양주·동북권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g133",
+    "theaCd": "002276",
+    "extraTheaCds": [
+      "002277"
+    ],
+    "lotteId": "3048",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 동탄",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3048"
+  },
+  {
+    "id": "g134",
+    "theaCd": "002119",
+    "lotteId": "3017",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 병점",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3017"
+  },
+  {
+    "id": "g135",
+    "theaCd": "002224",
+    "lotteId": "3036",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 향남",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=3036"
+  },
+  {
+    "id": "g136",
+    "theaCd": "002072",
+    "extraTheaCds": [
+      "002277"
+    ],
+    "name": "메가박스 동탄",
+    "brand": "메가박스",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.megabox.co.kr/theater/time"
+  },
+  {
+    "id": "g137",
+    "theaCd": "002305",
+    "extraTheaCds": [
+      "002277"
+    ],
+    "name": "씨네Q 동탄",
+    "brand": "씨네Q",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.cineq.co.kr/"
+  },
+  {
+    "id": "g138",
+    "theaCd": "002285",
+    "name": "안영채 X 모노플렉스",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g139",
+    "theaCd": "002293",
+    "name": "화성시 작은영화관",
+    "brand": "독립·기타",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://www.dtryx.com/"
+  },
+  {
+    "id": "g140",
+    "theaCd": "002185",
+    "extraTheaCds": [
+      "002277"
+    ],
+    "name": "CGV 동탄",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g141",
+    "theaCd": "002299",
+    "name": "CGV 동탄그랑파사쥬",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g142",
+    "theaCd": "002234",
+    "name": "CGV 동탄역",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g143",
+    "theaCd": "002256",
+    "name": "CGV 동탄호수공원",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g144",
+    "theaCd": "002250",
+    "name": "CGV 화성봉담",
+    "brand": "CGV",
+    "region": "경기",
+    "district": "화성시",
+    "zone": "화성·평택·남부권",
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
+  },
+  {
+    "id": "g145",
+    "theaCd": "",
+    "lotteId": "9100",
+    "lotteDiv": "1|0002",
+    "name": "롯데시네마 인덕원",
+    "brand": "롯데시네마",
+    "region": "경기",
+    "district": "안양시",
+    "zone": "부천·안양·서남권",
+    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0002&cinemaID=9100"
+  }
 ]
 
 TRAILING_FORMAT_PAREN_RE = re.compile(
@@ -178,52 +2674,38 @@ def clean_movie_title(raw: Any) -> str:
     return t
 
 
-def norm_title_key(raw: Any) -> str:
-    s = clean_movie_title(raw)
+def norm_title_key(t: Any) -> str:
+    s = str(t or "").strip()
+    if ";" in s:
+        s = s.split(";")[-1].strip()
     s = re.sub(r"\[[^\]]*\]", "", s)
     s = re.sub(r"<[^>]*>", "", s)
     s = re.sub(r"\([^)]*\)", "", s)
-    s = re.sub(r"[^가-힣a-zA-Z0-9]", "", s).lower()
-    return s
+    s = re.sub(r"(?:^|[\s._·-])(4dx|imax|screenx|dolby|atmos|mx4d|laser|2d|3d|4k)(?=$|[\s._·-])", " ", s, flags=re.I)
+    s = re.sub(r"(4dx|imax|screenx|dolby|atmos|mx4d|2d|3d|4k)$", "", s, flags=re.I)
+    s = re.sub(r"(더빙판|자막판|더빙|자막|감독판|확장판|리마스터링|디지털)$", "", s)
+    return re.sub(r"[^가-힣a-zA-Z0-9]", "", s).lower()
 
 
 def detect_format(screen_name: str, extra_text: str = "", is_indep: bool = False) -> tuple[str, bool]:
-    s = f"{screen_name or ''} {extra_text or ''}".upper()
+    s = f"{screen_name} {extra_text}".upper()
     if "IMAX" in s or "아이맥스" in s:
         return "IMAX", True
-    if any(k in s for k in ("DOLBY CINEMA", "DOLBYCINEMA", "돌비시네마", "돌비 시네마")):
+    if "DOLBY CINEMA" in s or "DOLBYCINEMA" in s or "돌비시네마" in s or "돌비 시네마" in s:
         return "돌비 시네마", True
-    if any(k in s for k in ("ATMOS", "애트모스", "돌비", "DOLBY")):
+    if "ATMOS" in s or "애트모스" in s or "돌비" in s or "DOLBY" in s:
         return "돌비 애트모스", True
-    if any(k in s for k in ("4DX", "MX4D", "SUPER 4D", "수퍼4D")):
+    if "4DX" in s or "MX4D" in s or "SUPER 4D" in s or "수퍼4D" in s:
         return "4DX·MX4D", True
     if "SCREENX" in s or "스크린X" in s:
         return "SCREENX", True
-    if any(k in s for k in ("SUPER PLEX", "수퍼플렉스", "SUPERPLEX")):
+    if "SUPER PLEX" in s or "수퍼플렉스" in s or "SUPERPLEX" in s:
         return "수퍼플렉스", True
     if "광음" in s:
         return "광음시네마", True
-    if any(k in s for k in ("LED", "수퍼 S", "오닉스")):
+    if "LED" in s or "수퍼 S" in s or "오닉스" in s:
         return "LED", True
-    if any(
-        k in s
-        for k in (
-            "샤롯데",
-            "부티크",
-            "씨네컴포트",
-            "리클라이너",
-            "스위트",
-            "CINE DE CHEF",
-            "씨네드쉐프",
-            "TEMPUR",
-            "템퍼",
-            "GOLD CLASS",
-            "골드클래스",
-            "PRIVATE BOX",
-            "PREMIUM",
-            "SALON",
-        )
-    ):
+    if any(k in s for k in ("샤롯데", "CHARLOTTE", "부티크", "씨네컴포트", "리클라이너", "스위트", "CINE DE CHEF", "씨네드쉐프", "TEMPUR", "템퍼", "GOLD CLASS", "골드클래스", "PRIVATE BOX", "PREMIUM", "SALON")):
         return "프리미엄관", True
     if is_indep or any(k in s for k in ("아르떼", "아트하우스", "필름소사이어티", "아트나인")):
         return "아트하우스·독립영화관", True
@@ -232,73 +2714,73 @@ def detect_format(screen_name: str, extra_text: str = "", is_indep: bool = False
 
 def open_kobis_session() -> tuple[requests.Session, str]:
     sess = requests.Session()
-    sess.headers.update({"User-Agent": BROWSER_UA})
-    r = sess.get(KOBIS_PAGE_URL, timeout=25)
-    r.raise_for_status()
-    html = r.text
+    sess.headers.update({"User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8"})
+    resp = sess.get(KOBIS_PAGE_URL, timeout=20)
+    resp.raise_for_status()
+    html = resp.text
     m = (
         re.search(r"findSchedule\.do\?CSRFToken=([A-Za-z0-9_=-]+)", html)
         or re.search(r"CSRFToken=([A-Za-z0-9_=-]{16,})", html)
-        or re.search(r'name=["\']CSRFToken["\'][^>]*value=["\']([A-Za-z0-9_=-]+)["\']', html, flags=re.I)
+        or re.search(r"name=.CSRFToken.[^>]*value=.([A-Za-z0-9_=-]+).", html, re.I)
     )
-    csrf = m.group(1) if m else ""
-    return sess, csrf
+    return sess, (m.group(1) if m else "")
 
 
-def fetch_one_theater_schedule(
-    sess: requests.Session, csrf: str, th: dict[str, str], date_ymd: str
-) -> list[dict[str, Any]]:
-    show_dt = date_ymd.replace("-", "")
+def fetch_raw_rows(sess: requests.Session, csrf: str, thea_cd: str, show_dt: str) -> list[dict[str, Any]]:
+    if not thea_cd:
+        return []
     headers = {
-        "Accept": "application/json, text/javascript, */*; q=0.01",
-        "X-Requested-With": "XMLHttpRequest",
+        "User-Agent": BROWSER_UA,
         "Referer": KOBIS_PAGE_URL,
         "Origin": "https://www.kobis.or.kr",
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "application/json, text/javascript, */*; q=0.01",
     }
-    rows: list[dict[str, Any]] = []
     if csrf:
         try:
-            r = sess.post(
-                f"{KOBIS_SCHEDULE_URL}?CSRFToken={csrf}",
-                headers=headers,
-                data={"theaCd": th["theaCd"], "showDt": show_dt},
-                timeout=20,
-            )
+            r = sess.post(f"{KOBIS_SCHEDULE_URL}?CSRFToken={csrf}", data={"theaCd": thea_cd, "showDt": show_dt}, headers=headers, timeout=15)
             if r.ok:
                 j = r.json()
                 if isinstance(j.get("schedule"), list):
-                    rows = j["schedule"]
+                    return j["schedule"]
         except Exception:
-            rows = []
+            pass
+    try:
+        r2 = sess.post(KOBIS_SCHEDULE_XLS_URL, data={"theaCd": thea_cd, "showDt": show_dt, "fn_success": "exportSurveyToExcel"}, headers=headers, timeout=15)
+        if r2.ok:
+            j2 = r2.json()
+            if isinstance(j2.get("rs"), list):
+                return j2["rs"]
+            if isinstance(j2.get("schedule"), list):
+                return j2["schedule"]
+    except Exception:
+        pass
+    return []
 
+
+def fetch_one_theater_schedule(sess: requests.Session, csrf: str, th: dict[str, Any], date_ymd: str) -> list[dict[str, Any]]:
+    show_dt = date_ymd.replace("-", "")
+    codes = [th.get("theaCd", "")] + list(th.get("extraTheaCds") or [])
+    rows: list[dict[str, Any]] = []
+    for cd in codes:
+        if cd:
+            rows.extend(fetch_raw_rows(sess, csrf, cd, show_dt))
     if not rows:
-        try:
-            r2 = sess.post(
-                KOBIS_SCHEDULE_XLS_URL,
-                headers=headers,
-                data={"theaCd": th["theaCd"], "showDt": show_dt, "fn_success": "exportSurveyToExcel"},
-                timeout=20,
-            )
-            if r2.ok:
-                j2 = r2.json()
-                rows = j2.get("rs") or j2.get("schedule") or []
-        except Exception:
-            rows = []
+        return []
 
-    out: list[dict[str, Any]] = []
     is_indep = th["brand"] == "독립·기타"
-    for r_idx, row in enumerate(rows):
+    out: list[dict[str, Any]] = []
+    for i, row in enumerate(rows):
         raw_nm = str(row.get("movieNm") or "").strip()
         title = clean_movie_title(raw_nm)
         if not title:
             continue
         hall = str(row.get("scrnNm") or "일반관").strip()
-        fmt, is_special = detect_format(hall, raw_nm, is_indep)
         ev_tags = extract_event_tags(raw_nm)
-        raw_times = [x.strip() for x in str(row.get("showTm") or "").split(",") if x.strip()]
-
-        for t_idx, rtm in enumerate(raw_times):
-            st = normalize_time(rtm)
+        fmt, is_special = detect_format(hall, raw_nm, is_indep)
+        times_raw = [x.strip() for x in str(row.get("showTm") or "").split(",") if x.strip()]
+        for t_idx, tr in enumerate(times_raw):
+            st = normalize_time(tr)
             if not st:
                 continue
             mins = effective_minutes(st)
@@ -312,28 +2794,26 @@ def fetch_one_theater_schedule(
             for tg in ev_tags:
                 if tg not in tags:
                     tags.append(tg)
-
-            out.append(
-                {
-                    "id": f"{date_ymd}_{th['id']}_k{r_idx}_{t_idx}_{st}",
-                    "date": date_ymd,
-                    "theaterId": th["id"],
-                    "theaterName": th["name"],
-                    "movieId": f"live_mv_{title}",
-                    "movieTitle": title,
-                    "time": st,
-                    "endTime": None,
-                    "ageRating": None,
-                    "hall": hall,
-                    "format": fmt,
-                    "isSpecial": is_special,
-                    "tags": tags,
-                    "cheap": bool(is_early or is_late),
-                    "seatsLeft": None,
-                    "seatsTotal": None,
-                    "checkedAt": None,
-                }
-            )
+            safe_hall = re.sub(r"[^가-힣a-zA-Z0-9]", "", hall) or str(i)
+            out.append({
+                "id": f"{date_ymd}_{th['id']}_{safe_hall}_{t_idx}_{st}",
+                "date": date_ymd,
+                "theaterId": th["id"],
+                "theaterName": th["name"],
+                "movieId": f"live_mv_{title}",
+                "movieTitle": title,
+                "time": st,
+                "endTime": None,
+                "ageRating": None,
+                "hall": hall,
+                "format": fmt,
+                "isSpecial": is_special,
+                "tags": tags,
+                "cheap": bool(is_early or is_late),
+                "seatsLeft": None,
+                "seatsTotal": None,
+                "checkedAt": None,
+            })
     return out
 
 
@@ -351,74 +2831,103 @@ def main() -> int:
     collect_days = max(1, min(14, int(os.environ.get("COLLECT_DAYS", "13"))))
     now_kst = datetime.now(KST)
     target_dates = [(now_kst + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(collect_days)]
+    valid_date_set = set(target_dates)
 
-    existing_dates: dict[str, Any] = {}
-    if OUTPUT_JSON.exists():
-        try:
-            prev = json.loads(OUTPUT_JSON.read_text(encoding="utf-8"))
-            if isinstance(prev, dict) and isinstance(prev.get("dates"), dict):
-                existing_dates = prev["dates"]
-        except Exception:
-            existing_dates = {}
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DAYS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 지난 날짜 샤드 파일 자동 정리 (Git 저장소 비대화 방지)
+    for old_file in DAYS_DIR.glob("*.json"):
+        m = re.match(r"^(20\d{2}-\d{2}-\d{2})_", old_file.name)
+        if m and m.group(1) not in valid_date_set:
+            old_file.unlink(missing_ok=True)
 
     sess, csrf = open_kobis_session()
-    print(f"[INFO] KOBIS 세션 연결 완료 (CSRF 토큰 길이: {len(csrf)}), 수집 일수: {collect_days}일")
+    kobis_targets = [t for t in MASTER_THEATERS if t.get("theaCd")]
+    seoul_ids = [t["id"] for t in kobis_targets if t["region"] == "서울"]
+    gg_ids = [t["id"] for t in kobis_targets if t["region"] == "경기"]
+    seoul_id_set = set(seoul_ids)
+    gg_id_set = set(gg_ids)
+    print(f"[INFO] KOBIS 세션 연결 완료 (대상 극장 {len(kobis_targets)}곳: 서울 {len(seoul_ids)} / 경기 {len(gg_ids)})")
 
-    theaters_meta = [
-        {
-            "id": t["id"],
-            "name": t["name"],
-            "brand": t["brand"],
-            "region": "서울",
-            "district": t["district"],
-            "zone": t["zone"],
-            "url": t["url"],
-        }
-        for t in KOBIS_SEOUL_THEATERS
-    ]
+    avail_dates: dict[str, Any] = {}
+    updated_iso = datetime.now(KST).isoformat(timespec="seconds")
 
-    new_dates: dict[str, Any] = {}
     for date_ymd in target_dates:
         day_shows: list[dict[str, Any]] = []
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            futures = [
-                pool.submit(fetch_one_theater_schedule, sess, csrf, th, date_ymd)
-                for th in KOBIS_SEOUL_THEATERS
-            ]
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            futures = [pool.submit(fetch_one_theater_schedule, sess, csrf, th, date_ymd) for th in kobis_targets]
             for fut in futures:
                 day_shows.extend(fut.result())
 
         deduped = dedup_showtimes(day_shows)
-        cgv_cnt = sum(1 for x in deduped if "CGV" in x["theaterName"] or "CINE de CHEF" in x["theaterName"])
-        mega_cnt = sum(1 for x in deduped if "메가박스" in x["theaterName"])
-        indep_cnt = len(deduped) - cgv_cnt - mega_cnt
-        print(f"  [{date_ymd}] 합계 {len(deduped)}회 (CGV {cgv_cnt} / 메가박스 {mega_cnt} / 독립·씨네Q {indep_cnt})")
+        seoul_file = DAYS_DIR / f"{date_ymd}_seoul.json"
+        gg_file = DAYS_DIR / f"{date_ymd}_gyeonggi.json"
 
-        # 일시 장애 시 기존 정상 수집분 보호
-        prev_day = existing_dates.get(date_ymd)
-        if not deduped and prev_day and isinstance(prev_day.get("showtimes"), list) and prev_day["showtimes"]:
-            new_dates[date_ymd] = prev_day
-        else:
-            new_dates[date_ymd] = {
-                "theaters": theaters_meta,
-                "showtimes": deduped,
-            }
-        time.sleep(0.3)
+        # KOBIS 일시 점검·네트워크 장애로 전체 0건이 반환될 경우 기존 정상 샤드 보존
+        if not deduped and (seoul_file.exists() or gg_file.exists()):
+            preserved: list[dict[str, Any]] = []
+            for ef in (seoul_file, gg_file):
+                if ef.exists():
+                    try:
+                        ej = json.loads(ef.read_text(encoding="utf-8"))
+                        if isinstance(ej.get("showtimes"), list):
+                            preserved.extend(ej["showtimes"])
+                    except Exception:
+                        pass
+            if preserved:
+                deduped = preserved
 
-    OUTPUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_JSON.write_text(
-        json.dumps(
-            {
-                "updatedAt": datetime.now(KST).isoformat(timespec="seconds"),
-                "dates": new_dates,
-            },
-            ensure_ascii=False,
-            separators=(",", ":"),
+        seoul_shows = [s for s in deduped if s["theaterId"] in seoul_id_set]
+        gg_shows = [s for s in deduped if s["theaterId"] in gg_id_set]
+
+        open_theaters = sorted({s["theaterId"] for s in deduped})
+        movies_matrix: dict[str, dict[str, int]] = {}
+        for s in deduped:
+            nk = norm_title_key(s["movieTitle"])
+            if not nk:
+                continue
+            th_map = movies_matrix.setdefault(nk, {})
+            th_map[s["theaterId"]] = th_map.get(s["theaterId"], 0) + 1
+
+        avail_dates[date_ymd] = {
+            "scanned": [t["id"] for t in kobis_targets],
+            "open": open_theaters,
+            "movies": movies_matrix,
+        }
+
+        (DAYS_DIR / f"{date_ymd}_seoul.json").write_text(
+            json.dumps({
+                "updatedAt": updated_iso,
+                "date": date_ymd,
+                "region": "seoul",
+                "coveredTheaterIds": seoul_ids,
+                "showtimes": seoul_shows,
+            }, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
         )
-        + "\n",
+        (DAYS_DIR / f"{date_ymd}_gyeonggi.json").write_text(
+            json.dumps({
+                "updatedAt": updated_iso,
+                "date": date_ymd,
+                "region": "gyeonggi",
+                "coveredTheaterIds": gg_ids,
+                "showtimes": gg_shows,
+            }, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        print(f"  [{date_ymd}] 서울 {len(seoul_shows)}회 / 경기 {len(gg_shows)}회 (오픈 극장 {len(open_theaters)}곳)")
+        time.sleep(0.25)
+
+    AVAIL_JSON.write_text(
+        json.dumps({"updatedAt": updated_iso, "dates": avail_dates}, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
-    print(f"[OK] {OUTPUT_JSON} 저장 완료")
+    LEGACY_JSON.write_text(
+        json.dumps({"updatedAt": updated_iso, "sharded": True}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[OK] {AVAIL_JSON} 및 지역별 샤드 저장 완료")
     return 0
 
 
