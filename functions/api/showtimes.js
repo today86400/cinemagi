@@ -374,41 +374,73 @@ export async function onRequestGet(context) {
   const checkedAt = getKstHhmm();
   const diagnostics = {
     lotte: { ok: false, showtimes: 0, error: '' },
-    megabox: { ok: false, showtimes: 0, error: '' }
+    staticFeed: { ok: false, cgv: 0, megabox: 0, updatedAt: '', error: '' },
+    megaboxLiveFallback: { ok: false, showtimes: 0, error: '' }
   };
 
-  const [lotteRes, megaRes] = await Promise.allSettled([
+  // 정적 파일(/data/showtimes.json: GitHub Actions 하루 2회 수집 CGV·메가박스) + 롯데시네마 실시간 병렬 조회
+  async function loadStaticFeedForDate() {
+    if (!env.ASSETS) return null;
+    const assetResp = await env.ASSETS.fetch(new URL('/data/showtimes.json', request.url));
+    if (!assetResp.ok) return null;
+    const json = await assetResp.json();
+    const day = json?.dates?.[dateParam];
+    if (!day || !Array.isArray(day.showtimes)) return null;
+    return { updatedAt: json.updatedAt || '', theaters: day.theaters || [], showtimes: day.showtimes || [] };
+  }
+
+  const [lotteRes, staticRes] = await Promise.allSettled([
     fetchLotteSeoulShowtimes(dateParam, checkedAt),
-    fetchMegaboxSeoulShowtimes(dateParam, checkedAt)
+    loadStaticFeedForDate()
   ]);
 
-  const theaters = [];
+  const theaterMap = new Map();
   const showtimes = [];
 
   if (lotteRes.status === 'fulfilled') {
     diagnostics.lotte.ok = true;
     diagnostics.lotte.showtimes = lotteRes.value.showtimes.length;
-    theaters.push(...lotteRes.value.theaters);
+    lotteRes.value.theaters.forEach((t) => theaterMap.set(t.id, t));
     showtimes.push(...lotteRes.value.showtimes);
   } else {
     diagnostics.lotte.error = String(lotteRes.reason?.message || lotteRes.reason || '조회 실패');
   }
 
-  if (megaRes.status === 'fulfilled') {
-    diagnostics.megabox.ok = true;
-    diagnostics.megabox.showtimes = megaRes.value.showtimes.length;
-    theaters.push(...megaRes.value.theaters);
-    showtimes.push(...megaRes.value.showtimes);
-  } else {
-    diagnostics.megabox.error = String(megaRes.reason?.message || megaRes.reason || '조회 실패');
+  let hasStaticFeed = false;
+  if (staticRes.status === 'fulfilled' && staticRes.value && staticRes.value.showtimes.length > 0) {
+    hasStaticFeed = true;
+    const sf = staticRes.value;
+    diagnostics.staticFeed.ok = true;
+    diagnostics.staticFeed.updatedAt = sf.updatedAt;
+    diagnostics.staticFeed.cgv = sf.showtimes.filter((s) => String(s.theaterName || '').includes('CGV')).length;
+    diagnostics.staticFeed.megabox = sf.showtimes.filter((s) => String(s.theaterName || '').includes('메가박스')).length;
+    sf.theaters.forEach((t) => theaterMap.set(t.id, t));
+    showtimes.push(...sf.showtimes);
+  } else if (staticRes.status === 'rejected') {
+    diagnostics.staticFeed.error = String(staticRes.reason?.message || staticRes.reason || '읽기 실패');
   }
 
-  if (showtimes.length === 0 && !diagnostics.lotte.ok && !diagnostics.megabox.ok) {
+  // data/showtimes.json이 아직 없거나 해당 날짜 데이터가 없으면 메가박스 실시간 폴백
+  if (!hasStaticFeed) {
+    try {
+      const megaVal = await fetchMegaboxSeoulShowtimes(dateParam, checkedAt);
+      diagnostics.megaboxLiveFallback.ok = true;
+      diagnostics.megaboxLiveFallback.showtimes = megaVal.showtimes.length;
+      megaVal.theaters.forEach((t) => theaterMap.set(t.id, t));
+      showtimes.push(...megaVal.showtimes);
+    } catch (err) {
+      diagnostics.megaboxLiveFallback.error = String(err?.message || err || '조회 실패');
+    }
+  }
+
+  const theaters = Array.from(theaterMap.values());
+
+  if (showtimes.length === 0 && !diagnostics.lotte.ok && !diagnostics.staticFeed.ok && !diagnostics.megaboxLiveFallback.ok) {
     return jsonResponse(
       {
         ok: false,
         date: dateParam,
-        error: `극장 실시간 API 응답 실패 (롯데: ${diagnostics.lotte.error} / 메가박스: ${diagnostics.megabox.error})`,
+        error: `극장 시간표 응답 실패 (롯데: ${diagnostics.lotte.error} / 메가박스: ${diagnostics.megaboxLiveFallback.error})`,
         diagnostics,
         showtimes: []
       },
@@ -441,7 +473,7 @@ export async function onRequestGet(context) {
     ok: true,
     date: dateParam,
     generatedAt: new Date().toISOString(),
-    source: 'LOTTE+MEGABOX',
+    source: hasStaticFeed ? 'LOTTE_LIVE+CGV_MEGABOX_STATIC' : 'LOTTE+MEGABOX',
     diagnostics,
     theaters,
     movies: Array.from(movieMap.values()),
