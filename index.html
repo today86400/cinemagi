@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>무비막이 — 서울 84개 전체 영화관 통합 시간표</title>
+  <title>무비막이 — 서울 영화관 상영시간표</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -118,6 +118,24 @@
     .text-muted { color: var(--text-muted); }
     .border-subtle { border-color: var(--border-subtle); }
     .border-strong { border-color: var(--border-strong); }
+    .custom-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.38) transparent;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.58);
+    }
 
     .accent-bg { background-color: var(--accent); color: var(--accent-fg); }
     .accent-soft-bg { background-color: var(--accent-soft); }
@@ -157,7 +175,7 @@
             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md accent-soft-bg accent-text">서울 84곳 전지점</span>
           </div>
           <div class="text-[10px] text-muted flex items-center gap-1.5">
-            <span id="liveClockBadge">실시간 동기화</span>
+            <span id="liveClockBadge"></span>
             <span>·</span>
             <span id="dataSourceBadge">실시간 API 대기</span>
           </div>
@@ -211,7 +229,7 @@
             수상작
           </button>
         </div>
-        <span id="boxOfficeRefLabel" class="text-[11px] text-muted hidden md:inline shrink-0">KOBIS 박스오피스 · 서울 84개 극장 통합</span>
+        <span id="boxOfficeRefLabel" class="text-[11px] text-muted hidden md:inline shrink-0">서울 영화관 상영시간표</span>
       </div>
 
       <!-- 필터 & 정렬 바 (상영 중 / 개봉 예정용) -->
@@ -468,16 +486,16 @@
         <div>
           <h2 class="text-sm font-extrabold text-main flex items-center gap-1.5">
             <i data-lucide="sparkles" class="w-4 h-4 accent-solid-text"></i>
-            <span>내 영화 보관함 · 50인 모임 노트</span>
+            <span>내 영화</span>
           </h2>
-          <p class="text-xs text-sub mt-0.5">찜한 시간, 찜한 영화, 별점 관람 기록이 브라우저에 영구 보관됩니다.</p>
+          <p class="text-xs text-sub mt-0.5">찜한 시간, 찜한 영화, 관람 기록이 이 기기에 저장됩니다.</p>
         </div>
         <button type="button" id="openTasteRecommendBtn" class="px-3.5 py-2 rounded-xl accent-bg font-extrabold text-xs shadow-sm transition hover:opacity-95">
           내 취향에 맞는 영화 보기
         </button>
       </div>
 
-      <!-- 단골 서울 영화관 설정 -->
+      <!-- 별표 서울 영화관 설정 -->
       <div class="p-3.5 rounded-2xl surface-card space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -518,10 +536,8 @@
     </section>
 
     <!-- 푸터 (데이터 출처 및 운영 안내) -->
-    <footer class="pt-6 pb-4 border-t border-subtle text-[11px] text-muted space-y-1">
-      <p class="font-semibold text-sub">무비막이 (CINEMAGI) v2.2 · 서울 25개 구 전체 84개 영화관 통합 (50인 모임 에디션)</p>
-      <p>데이터 출처: 영화진흥위원회 영화관입장권통합전산망(KOBIS), Wikidata(CC0), OpenStreetMap(© OpenStreetMap contributors) 및 각 극장 공식 안내.</p>
-      <p>서울에서 영업 중인 전체 84개 영화관(CGV 26 · 롯데시네마 22 · 메가박스 17 · 씨네Q 1 · 독립·예술관 18)의 실시간 상영시간표를 Cloudflare Pages Functions(/api/showtimes)를 통해 조회합니다.</p>
+    <footer class="pt-6 pb-4 border-t border-subtle text-[11px] text-muted">
+      <p>무비막이 · TMDB 및 각 극장 공식 상영시간표</p>
     </footer>
   </main>
 
@@ -558,7 +574,7 @@
     <div id="searchModal" class="hidden w-full sm:max-w-lg max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-4 border-b border-subtle flex items-center justify-between">
         <div>
-          <h3 class="text-base font-extrabold text-main">영화·인물·수상작 통합 검색</h3>
+          <h3 class="text-base font-extrabold text-main">영화 검색</h3>
           <p class="text-[11px] text-sub">상영 중·예정작·역대 수상작과 감독·배우·특수관을 함께 찾아요.</p>
         </div>
         <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
@@ -575,8 +591,8 @@
     </div>
 
     <!-- 2. 영화 상세 모달 (내장 상영시간표 포함) -->
-    <div id="movieDetailModal" class="hidden w-full sm:max-w-2xl max-h-[90vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
-      <div id="movieDetailContent" class="overflow-y-auto"></div>
+    <div id="movieDetailModal" class="hidden w-full sm:max-w-2xl max-h-[92vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div id="movieDetailContent" class="overflow-y-auto custom-scroll flex-1"></div>
     </div>
 
     <!-- 3. 지금 볼 수 있는 영화 (서울·경기 거리 계산) 모달 -->
@@ -606,25 +622,28 @@
       <div id="showtimeActionContent" class="p-5 space-y-4"></div>
     </div>
 
-    <!-- 5. 서울 25개 구 · 경기 시/군 다중 선택 모달 (최대 5곳) -->
-    <div id="districtModal" class="hidden w-full sm:max-w-xl max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-5 py-4 border-b border-subtle flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-extrabold text-main">서울 25개 자치구 다중 선택</h3>
-          <p class="text-[11px] text-sub">최대 5개 구까지 동시에 골라 원하는 지역의 모든 브랜드 시간표만 모아볼 수 있어요.</p>
+    <!-- 5. 지역 고르기 모달 (서울 25개 구 다중 선택 + ★ 별표) -->
+    <div id="districtModal" class="hidden w-full sm:max-w-2xl max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 pt-5 pb-3 space-y-2 shrink-0">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-main">지역 고르기</h3>
+          <button type="button" id="closeDistrictModalBtn" class="text-sm font-bold accent-text hover:opacity-80 px-2 py-1">닫기</button>
         </div>
-        <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
+        <div id="districtModalSummary" class="text-xs font-bold text-main">서울 전체</div>
+        <p class="text-[11px] text-sub">영화관 이름 옆의 별을 켜 두면 여기서 그곳만 골라 볼 수 있어요.</p>
       </div>
-      <div class="px-5 py-3 border-b border-subtle flex items-center justify-between gap-2">
-        <div class="inline-flex rounded-xl surface-elevated p-1" id="districtSidoTabBar">
-          <button type="button" data-dist-sido="서울" class="px-3.5 py-1.5 rounded-lg text-xs font-bold">서울특별시 25개 구 (전체 84개 극장)</button>
+      <div class="flex gap-3 px-5 pb-4 flex-1 min-h-0 overflow-hidden">
+        <div id="districtSidoTabBar" class="w-20 sm:w-24 shrink-0 overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+        <div class="flex-1 overflow-y-auto custom-scroll pr-1 space-y-2.5">
+          <button type="button" id="clearDistrictSelectionBtn" class="w-full py-2.5 px-3 rounded-xl border text-center transition">
+            <div id="districtSelectAllTitle" class="text-xs font-extrabold">서울 전체</div>
+            <div id="districtSelectAllCount" class="text-[11px] opacity-75 mt-0.5">84곳</div>
+          </button>
+          <div id="districtGridBody" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
         </div>
-        <button type="button" id="clearDistrictSelectionBtn" class="text-xs font-semibold accent-text hover:underline">전체 해제</button>
       </div>
-      <div id="districtGridBody" class="p-4 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
-      <div class="p-4 border-t border-subtle flex items-center justify-between gap-3">
-        <div id="districtModalSummary" class="text-xs text-sub truncate">선택된 구역 없음 (전체 표시)</div>
-        <button type="button" id="applyDistrictBtn" class="px-5 py-2.5 rounded-xl accent-bg text-xs font-extrabold shrink-0">적용하기</button>
+      <div class="p-4 border-t border-subtle shrink-0">
+        <button type="button" id="applyDistrictBtn" class="w-full py-3.5 rounded-2xl accent-bg text-sm font-extrabold transition hover:opacity-95">서울 전체 보기</button>
       </div>
     </div>
 
@@ -685,8 +704,8 @@
     <div id="settingsModal" class="hidden w-full sm:max-w-md max-h-[90vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-4 border-b border-subtle flex items-center justify-between">
         <div>
-          <h3 class="text-base font-extrabold text-main">무비막이 설정 &amp; 데이터 동기화</h3>
-          <p class="text-[11px] text-sub">테마·글자 크기·서울 84개 극장 실시간 크롤러 JSON을 관리해요.</p>
+          <h3 class="text-base font-extrabold text-main">설정</h3>
+          <p class="text-[11px] text-sub">화면 테마와 글자 크기를 바꿀 수 있어요.</p>
         </div>
         <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
       </div>
@@ -738,9 +757,9 @@
 
         <!-- 운영자 전용 고급 데이터 관리 (일반 50인 모임원에게는 접혀 있음) -->
         <details class="p-3.5 rounded-2xl surface-elevated space-y-2.5">
-          <summary class="font-bold text-sub cursor-pointer select-none">운영자용 외부 시간표 JSON 연결 (일반 사용자는 건너뛰세요)</summary>
+          <summary class="font-bold text-sub cursor-pointer select-none">외부 시간표 연결</summary>
           <div class="pt-2 space-y-2">
-            <div class="text-[11px] text-sub">별도 서버의 공개 시간표 JSON(`https://...`)을 수동으로 연결할 때만 사용합니다.</div>
+            <div class="text-[11px] text-sub">외부 JSON 주소를 직접 연결할 때 사용합니다.</div>
             <div class="flex gap-1.5">
               <input type="url" id="remoteJsonUrlInput" placeholder="https://example.pages.dev/data/showtimes_latest.json" class="flex-1 surface-chip rounded-xl px-3 py-2 text-xs text-main focus:outline-none" />
               <button type="button" id="syncRemoteJsonBtn" class="px-3 py-2 rounded-xl accent-bg font-extrabold shrink-0">동기화</button>
@@ -751,7 +770,7 @@
         <!-- 로컬 백업 & JSON 파일 영구 불러오기 -->
         <div class="p-3.5 rounded-2xl surface-elevated space-y-2.5">
           <div>
-            <div class="font-bold text-main">기록 백업 및 크롤러 JSON 파일 가져오기</div>
+            <div class="font-bold text-main">기록 백업</div>
             <div class="text-[11px] text-sub mt-0.5">불러온 커스텀 영화관·시간표 데이터도 새로고침 후 그대로 유지됩니다.</div>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -761,23 +780,16 @@
             </button>
             <label for="importBackupInput" class="py-2 px-3 rounded-xl surface-card hover:border-strong text-main font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>JSON 불러오기</span>
+              <span>불러오기</span>
             </label>
             <input type="file" id="importBackupInput" accept=".json,application/json" class="hidden" />
           </div>
-          <button type="button" id="resetCustomDataBtn" class="w-full py-2 rounded-xl surface-chip text-muted hover:text-main font-semibold text-[11px]">불러온 JSON 초기화 및 실시간 API 다시 연결</button>
+          <button type="button" id="resetCustomDataBtn" class="w-full py-2 rounded-xl surface-chip text-muted hover:text-main font-semibold text-[11px]">초기화</button>
         </div>
 
-        <!-- PWA 설치 & 업데이트 노트 -->
-        <div class="p-3.5 rounded-2xl surface-chip space-y-1.5 text-[11px] text-sub leading-relaxed">
-          <div class="flex items-center justify-between">
-            <span class="font-extrabold text-main">무비막이 v2.0.0 업데이트 노트</span>
-            <button type="button" id="pwaInstallBtn" class="px-2.5 py-1 rounded-lg accent-soft-bg accent-text font-bold">앱 설치 안내</button>
-          </div>
-          <p>• 실시간 KST 시계 반영 및 13일치 날짜 바 자동 생성</p>
-          <p>• 서울 25개 자치구(84개 전체 극장) 최대 5곳 다중 선택 및 5대 생활권·극장사 통합 필터</p>
-          <p>• 종료 시각 상한, 조조·심야 할인 필터, 롯데시네마 잔여 좌석, 특수관 10종 다중 선택</p>
-          <p>• 영화 상세 내장 시간표, 월별·수상작 아카이브, 이벤트 탭 추가</p>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl surface-chip text-xs">
+          <span class="font-bold text-main">홈 화면에 앱 추가</span>
+          <button type="button" id="pwaInstallBtn" class="px-3 py-1.5 rounded-lg accent-soft-bg accent-text font-bold text-[11px]">설치 안내</button>
         </div>
       </div>
     </div>
@@ -2388,7 +2400,7 @@
     ];
 
     const SPECIAL_FORMAT_META = {
-      'all': { label: '전체 특수관 (10종)', desc: '서울 84개 전 지점의 IMAX · 돌비 · 수퍼플렉스 · 광음 · LED · 아트하우스 · 프리미엄관 통합 시간표' },
+      'all': { label: '전체 특수관 (10종)', desc: 'IMAX · 돌비 · 수퍼플렉스 · 광음 · LED · 프리미엄관' },
       'IMAX': { label: 'IMAX', desc: 'CGV 용산아이파크몰(GT LASER) · 왕십리 · 영등포타임스퀘어 · 천호' },
       '돌비 시네마': { label: '돌비 시네마', desc: '메가박스 코엑스 · 상암월드컵경기장 · 목동 · 구의이스트폴 (Dolby Vision+Atmos 포함)' },
       '돌비 애트모스': { label: '돌비 애트모스', desc: '메가박스 코엑스/상암/목동/구의, 롯데 월드타워/청량리, CGV 왕십리/여의도, 라이카시네마' },
@@ -2560,7 +2572,7 @@
       if (LIVE_API_STATE.loadingDates.has(dateCode)) {
         return `
           <div class="p-8 rounded-2xl surface-card text-center space-y-2">
-            <p class="text-sm font-extrabold text-main">서울 84개 영화관 실시간 상영시간표를 불러오는 중...</p>
+            <p class="text-sm font-extrabold text-main">상영시간표를 불러오는 중...</p>
             <p class="text-xs text-sub">선택한 날짜(${escapeHtml(dateCode)})의 실제 상영 회차를 조회하고 있어요.</p>
           </div>
         `;
@@ -2570,7 +2582,7 @@
           <div class="p-8 rounded-2xl surface-card text-center space-y-2.5">
             <p class="text-sm font-extrabold text-main">실시간 상영시간표 API(/api/showtimes) 응답 오류</p>
             ${LIVE_API_STATE.errorDetail ? `<p class="text-[11px] accent-text font-semibold">${escapeHtml(LIVE_API_STATE.errorDetail)}</p>` : ''}
-            <p class="text-xs text-sub leading-relaxed">가상 시간표 생성 코드는 모두 제거되었습니다. Cloudflare Pages에 <code class="px-1.5 py-0.5 rounded surface-elevated">functions/api/showtimes.js</code>를 함께 배포하거나, 우측 상단 <strong>설정</strong>에서 실제 시간표 JSON을 불러오면 상영시간표가 표시됩니다.</p>
+            <p class="text-xs text-sub leading-relaxed">상영시간표를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
             <button type="button" data-action="retry-live-api" data-date="${escapeHtml(dateCode)}" class="px-3.5 py-2 rounded-xl accent-bg text-xs font-extrabold">실시간 API 다시 불러오기</button>
           </div>
         `;
@@ -2621,8 +2633,8 @@
     ];
 
     const STORE_LINKS = [
-      { brand: '롯데시네마 스토어', item: '일반·특수관 관람권 & 베스트 콤보 교환권', note: '모임 단체 관람 시 온라인 관람권 사전 구매 추천', url: 'https://www.lottecinema.co.kr/NLCHS/CinemaMall' },
-      { brand: '메가박스 스토어', item: '돌비 시네마 전용 관람권 & 러브콤보 패키지', note: '코엑스·수원AK·상암 돌비 원정 모임 필수 스토어', url: 'https://www.megabox.co.kr/store' },
+      { brand: '롯데시네마 스토어', item: '일반·특수관 관람권 & 베스트 콤보 교환권', note: '온라인 관람권·콤보 교환권 구매', url: 'https://www.lottecinema.co.kr/NLCHS/CinemaMall' },
+      { brand: '메가박스 스토어', item: '돌비 시네마 전용 관람권 & 러브콤보 패키지', note: '돌비 시네마 관람권·콤보 구매', url: 'https://www.megabox.co.kr/store' },
       { brand: 'CGV 기프트샵', item: 'IMAX·4DX 관람권 & 파코니 매점 교환권', note: '용산·판교·왕십리 특수관 관람권 선물/구매', url: 'https://cgv.co.kr/' }
     ];
 
@@ -2693,14 +2705,16 @@
       specPageLimit: 20,
 
       // 구·시군 선택 모달 컨텍스트
-      districtModalTarget: 'schedule', // 'schedule' | 'special'
+      districtModalTarget: 'schedule', // 'schedule' | 'special' | 'detail'
       districtModalSido: '서울',
       districtModalTemp: [],
+      districtModalFavOnly: false,
 
       // 영화 상세 모달 내장 시간표 상태
       detailMovieId: null,
       detailDate: DATES[0].code,
       detailRegion: 'all',
+      detailDistricts: [],
       detailHallType: 'all', // 'all' | 'general' | 'special' | 'premium'
 
       // 이벤트 탭 & 내 영화 탭
@@ -2998,7 +3012,7 @@
         if (line2.length > 13) line2 = line2.slice(0, 12) + '…';
       }
 
-      const directorTop = (movie?.director || 'CINEMAGI').split(',')[0].trim();
+      const directorTop = (movie?.director || '무비막이').split(',')[0].trim();
       const genres = Array.isArray(movie?.genres) ? movie.genres.join(' · ') : 'FILM';
 
       return `
@@ -3054,11 +3068,11 @@
       const srcEl = document.getElementById('dataSourceBadge');
       if (srcEl) {
         if (state.customData && Array.isArray(state.customData.showtimes) && state.customData.showtimes.length > 0) {
-          srcEl.textContent = `JSON 연동 (${THEATERS.length}곳)`;
+          srcEl.textContent = `${THEATERS.length}곳`;
         } else if (LIVE_API_STATE.loadingDates.size > 0) {
           srcEl.textContent = '실시간 시간표 조회 중...';
         } else if (LIVE_API_STATE.status === 'connected') {
-          srcEl.textContent = `실시간 연동 (${LIVE_API_STATE.lastSyncedAt})`;
+          srcEl.textContent = `${LIVE_API_STATE.lastSyncedAt} 기준`;
         } else if (LIVE_API_STATE.status === 'offline') {
           srcEl.textContent = 'API 연결 대기 중';
         } else {
@@ -3515,7 +3529,7 @@
     function renderRegionBar(containerId, selectedRegion, actionAttr) {
       const regions = [
         { code: 'all', label: `서울 전체 (${THEATERS.length})` },
-        { code: 'fav', label: `★ 단골 (${state.favTheaters.length})` },
+        { code: 'fav', label: `★ (${state.favTheaters.length})` },
         ...SEOUL_ZONES.map((z) => ({
           code: z,
           label: `${z} (${THEATERS.filter((t) => t.zone === z).length})`
@@ -3636,7 +3650,7 @@
         s.format === '4DX·MX4D' ? '4D' :
         s.format === '프리미엄관' ? '프리미엄' :
         s.format === '광음시네마' ? '광음' : s.format;
-      const seatTxt = typeof s.seatsLeft === 'number' ? `<span class="text-[10px] text-emerald-400 font-semibold">${s.seatsLeft}석</span>` : '';
+      const seatTxt = typeof s.seatsLeft === 'number' ? `<span class="text-[10px] text-emerald-400 font-semibold">${s.seatsTotal ? `${s.seatsLeft}/${s.seatsTotal}석` : `${s.seatsLeft}석`}</span>` : '';
       return `
         <button type="button" data-action="open-showtime" data-show-id="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-xl surface-chip hover:border-strong ${liked ? 'accent-border border' : ''} inline-flex items-center gap-1.5 text-left transition">
           <span class="text-xs font-extrabold text-main">${escapeHtml(s.time)}</span>
@@ -3677,7 +3691,7 @@
         `;
       };
 
-      // 단골 영화관 섹션 + 서울 5대 권역별 묶음으로 같은 동네의 CGV·롯데·메가·씨네Q·독립관을 한자리에 나란히 배치!
+      // 별표 영화관 섹션 + 서울 5대 권역별 묶음으로 같은 동네의 CGV·롯데·메가·씨네Q·독립관을 한자리에 나란히 배치!
       const favEntries = Array.from(byTheater.entries()).filter(([tid]) => state.favTheaters.includes(tid));
       const zoneGroups = new Map();
       SEOUL_ZONES.forEach((z) => zoneGroups.set(z, []));
@@ -3694,7 +3708,7 @@
         html += `
           <div class="rounded-2xl surface-elevated overflow-hidden border accent-border">
             <div class="px-3.5 py-2 accent-soft-bg flex items-center justify-between text-xs font-extrabold accent-text">
-              <span>★ 내 단골 영화관 (${favEntries.length}곳)</span>
+              <span>★ (${favEntries.length}곳)</span>
             </div>
             <div class="divide-y divide-slate-800/35">
               ${favEntries.map(([tid, thShows]) => renderOneTheaterRow(tid, thShows)).join('')}
@@ -3768,7 +3782,7 @@
                           <span class="text-xs sm:text-sm font-bold text-main truncate">${escapeHtml(mv?.title || '상영작')}</span>
                           <span class="px-1.5 py-0.5 rounded surface-elevated text-[10px] font-bold ${s.isSpecial ? 'accent-text accent-border border' : 'text-sub'}">${escapeHtml(s.format)}</span>
                           ${s.cheap ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-bold">할인시간</span>' : ''}
-                          ${typeof s.seatsLeft === 'number' ? `<span class="text-[10px] font-bold text-emerald-400">${s.seatsLeft}/${s.seatsTotal}석</span>` : ''}
+                          ${typeof s.seatsLeft === 'number' ? `<span class="text-[10px] font-bold text-emerald-400">${s.seatsTotal ? `${s.seatsLeft}/${s.seatsTotal}석` : `${s.seatsLeft}석`}</span>` : ''}
                         </div>
                         <div class="text-[11px] text-sub mt-0.5">${escapeHtml(th?.name)} (${escapeHtml(th?.region)} ${escapeHtml(th?.district)}) · ${escapeHtml(s.hall)}</div>
                       </div>
@@ -3815,8 +3829,8 @@
                       </div>
                       <p class="text-[11px] text-sub mt-0.5">${escapeHtml(th?.address)}</p>
                     </div>
-                    <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(tid)}" class="px-2.5 py-1 rounded-xl border text-[11px] font-semibold shrink-0 ${isFav ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub'}">
-                      ${isFav ? '★ 단골' : '☆ 단골'}
+                    <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(tid)}" aria-label="별표" class="w-8 h-8 rounded-xl border text-sm font-bold shrink-0 flex items-center justify-center ${isFav ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub'}">
+                      ${isFav ? '★' : '☆'}
                     </button>
                   </div>
                   <div class="space-y-3">
@@ -4505,43 +4519,136 @@
       MODAL_IDS.forEach((id) => document.getElementById(id).classList.add('hidden'));
     }
 
-    // 자치구·시/군 다중 선택 모달 (최대 5곳)
+    // 지역 고르기 모달 (서울 25개 구 다중 선택 + ★ 별표)
+    const DISTRICT_LEFT_TABS = [
+      { key: '서울', label: '서울' },
+      { key: 'fav', label: '★ 별표' },
+      { key: '강남·동남권', label: '강남·동남' },
+      { key: '도심·용산권', label: '도심·용산' },
+      { key: '홍대·서북권', label: '홍대·서북' },
+      { key: '영등포·서남권', label: '영등포·서남' },
+      { key: '왕십리·동북권', label: '왕십리·동북' }
+    ];
+
+    function getDistrictsForTab(tabKey) {
+      if (tabKey === '서울') return SEOUL_DISTRICTS;
+      if (tabKey === 'fav') return [];
+      const set = new Set(THEATERS.filter((t) => t.zone === tabKey).map((t) => t.district));
+      return SEOUL_DISTRICTS.filter((d) => set.has(d));
+    }
+
     function openDistrictModal(targetScope) {
       state.districtModalTarget = targetScope;
-      const src = targetScope === 'schedule' ? state.schedDistricts : state.specDistricts;
-      state.districtModalTemp = [...src];
+      if (targetScope === 'detail') {
+        state.districtModalTemp = [...state.detailDistricts];
+        state.districtModalFavOnly = state.detailRegion === 'fav';
+        state.districtModalSido = state.districtModalFavOnly ? 'fav' : '서울';
+      } else {
+        const src = targetScope === 'schedule' ? state.schedDistricts : state.specDistricts;
+        state.districtModalTemp = [...src];
+        state.districtModalFavOnly = false;
+        state.districtModalSido = '서울';
+      }
       renderDistrictModalContent();
       openModal('districtModal');
     }
 
     function renderDistrictModalContent() {
-      document.querySelectorAll('[data-dist-sido]').forEach((btn) => {
-        const act = btn.getAttribute('data-dist-sido') === state.districtModalSido;
-        btn.className = `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
-          act ? 'accent-bg' : 'text-sub hover:text-main'
+      const leftBar = document.getElementById('districtSidoTabBar');
+      leftBar.innerHTML = DISTRICT_LEFT_TABS.map((tab) => {
+        const act = state.districtModalSido === tab.key;
+        const tabDists = getDistrictsForTab(tab.key);
+        const hasSelectedInTab =
+          (tab.key === 'fav' && state.districtModalFavOnly) ||
+          (tab.key !== 'fav' && tab.key !== '서울' && tabDists.some((d) => state.districtModalTemp.includes(d)));
+        let cls = 'w-full py-2.5 px-2 rounded-xl border text-xs font-bold text-center transition ';
+        if (act) {
+          cls += 'bg-[#f4ece6] text-[#1a1614] border-2 accent-border font-extrabold shadow-sm';
+        } else if (hasSelectedInTab) {
+          cls += 'surface-elevated accent-border text-main font-extrabold';
+        } else {
+          cls += 'surface-elevated border-subtle text-sub hover:text-main';
+        }
+        return `<button type="button" data-dist-sido="${escapeHtml(tab.key)}" class="${cls}">${escapeHtml(tab.label)}</button>`;
+      }).join('');
+
+      const allBtn = document.getElementById('clearDistrictSelectionBtn');
+      const allTitle = document.getElementById('districtSelectAllTitle');
+      const allCount = document.getElementById('districtSelectAllCount');
+      const gridEl = document.getElementById('districtGridBody');
+
+      if (state.districtModalSido === 'fav') {
+        allTitle.textContent = '★ 별표 영화관만 보기';
+        allCount.textContent = `${state.favTheaters.length}곳 선택됨`;
+        allBtn.className = `w-full py-3 px-3 rounded-xl border text-center transition ${
+          state.districtModalFavOnly
+            ? 'bg-[#f4ece6] text-[#1a1614] border-transparent font-extrabold shadow-sm'
+            : 'surface-elevated border-subtle text-main hover:border-strong'
         }`;
-      });
+        const favList = THEATERS.filter((t) => state.favTheaters.includes(t.id));
+        gridEl.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+        gridEl.innerHTML = favList.length
+          ? favList
+              .map(
+                (t) => `
+              <div class="px-3 py-2.5 rounded-xl surface-elevated border border-subtle flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-main truncate">${escapeHtml(t.name)}</div>
+                  <div class="text-[10px] text-sub">${escapeHtml(t.district)}</div>
+                </div>
+                <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(t.id)}" class="text-sm accent-text font-bold px-1">★</button>
+              </div>
+            `
+              )
+              .join('')
+          : `<div class="col-span-full p-6 rounded-xl surface-elevated text-center text-xs text-sub">별표를 켜 둔 영화관이 아직 없어요.<br/>시간표에서 영화관 이름 옆 ☆를 눌러 추가해 보세요.</div>`;
+      } else {
+        const list = getDistrictsForTab(state.districtModalSido);
+        const totalInTab = THEATERS.filter((t) => list.includes(t.district)).length;
+        const isAllActive = !state.districtModalFavOnly && state.districtModalTemp.length === 0;
+        const tabLabel = DISTRICT_LEFT_TABS.find((t) => t.key === state.districtModalSido)?.label || '서울';
+        allTitle.textContent = state.districtModalSido === '서울' ? '서울 전체' : `${tabLabel} 전체`;
+        allCount.textContent = `${totalInTab}곳`;
+        allBtn.className = `w-full py-2.5 px-3 rounded-xl border text-center transition ${
+          isAllActive
+            ? 'bg-[#f4ece6] text-[#1a1614] border-transparent font-extrabold shadow-sm'
+            : 'surface-elevated border-subtle text-main hover:border-strong'
+        }`;
 
-      const list = state.districtModalSido === '서울' ? SEOUL_DISTRICTS : GYEONGGI_DISTRICTS;
-      document.getElementById('districtGridBody').innerHTML = list
-        .map((dist) => {
-          const count = THEATERS.filter((t) => t.region === state.districtModalSido && t.district === dist).length;
-          const selected = state.districtModalTemp.includes(dist);
-          return `
-            <button type="button" data-action="toggle-temp-district" data-district="${escapeHtml(dist)}" class="px-2.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
-              selected ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
-            }">
-              <span class="truncate">${escapeHtml(dist)}</span>
-              <span class="text-[10px] ${count > 0 ? 'accent-text' : 'text-muted'}">${count > 0 ? count : ''}</span>
-            </button>
-          `;
-        })
-        .join('');
+        gridEl.className = 'grid grid-cols-3 sm:grid-cols-5 gap-2';
+        gridEl.innerHTML = list
+          .map((dist) => {
+            const count = THEATERS.filter((t) => t.district === dist).length;
+            const selected = !state.districtModalFavOnly && state.districtModalTemp.includes(dist);
+            return `
+              <button type="button" data-action="toggle-temp-district" data-district="${escapeHtml(dist)}" class="py-2.5 px-1.5 rounded-xl border text-center transition flex flex-col items-center justify-center ${
+                selected
+                  ? 'bg-[#f4ece6] text-[#1a1614] border-transparent font-extrabold shadow-sm'
+                  : 'surface-elevated border-subtle text-main hover:border-strong'
+              }">
+                <span class="text-xs font-bold leading-tight truncate max-w-full">${escapeHtml(dist)}</span>
+                <span class="text-[10px] mt-0.5 ${selected ? 'text-[#5c4f47]' : 'text-sub'}">${count}곳</span>
+              </button>
+            `;
+          })
+          .join('');
+      }
 
-      document.getElementById('districtModalSummary').textContent =
-        state.districtModalTemp.length > 0
-          ? `선택(${state.districtModalTemp.length}/5): ${state.districtModalTemp.join(', ')}`
-          : '선택된 자치구 없음 (서울 전체 84개 극장 표시)';
+      const summaryEl = document.getElementById('districtModalSummary');
+      const applyBtn = document.getElementById('applyDistrictBtn');
+      if (state.districtModalFavOnly) {
+        summaryEl.textContent = `★ 별표 영화관 (${state.favTheaters.length}곳)`;
+        applyBtn.textContent = `★ 별표 영화관 보기`;
+      } else if (state.districtModalTemp.length > 0) {
+        summaryEl.textContent = state.districtModalTemp.join(', ');
+        applyBtn.textContent =
+          state.districtModalTemp.length === 1
+            ? `${state.districtModalTemp[0]} 보기`
+            : `${state.districtModalTemp[0]} 외 ${state.districtModalTemp.length - 1}곳 보기`;
+      } else {
+        summaryEl.textContent = '서울 전체';
+        applyBtn.textContent = '서울 전체 보기';
+      }
     }
 
     // 영화 상세 모달 (브랜드 무관 서울·경기 전체 상영관 내장 조회)
@@ -4552,11 +4659,104 @@
       if (typeof hydrateSingleMovieCreditsIfNeeded === 'function') {
         hydrateSingleMovieCreditsIfNeeded(m);
       }
-      state.detailRegion = 'all';
       state.detailHallType = 'all';
       state.detailDate = findBestScreeningDateForMovie(m.id, DATES[0]?.code || state.detailDate);
       renderMovieDetailModalBody();
       openModal('movieDetailModal');
+    }
+
+    function renderDetailTheaterCards(movieShows, mv) {
+      const byTheater = new Map();
+      movieShows.forEach((s) => {
+        if (!byTheater.has(s.theaterId)) byTheater.set(s.theaterId, []);
+        byTheater.get(s.theaterId).push(s);
+      });
+
+      const entries = Array.from(byTheater.entries()).sort(([a], [b]) => {
+        const fa = state.favTheaters.includes(a) ? 0 : 1;
+        const fb = state.favTheaters.includes(b) ? 0 : 1;
+        if (fa !== fb) return fa - fb;
+        const ta = getTheater(a);
+        const tb = getTheater(b);
+        return (ta?.district || '').localeCompare(tb?.district || '') || (ta?.name || '').localeCompare(tb?.name || '');
+      });
+
+      return entries
+        .map(([tid, shows]) => {
+          const th = getTheater(tid);
+          const isFav = state.favTheaters.includes(tid);
+          const checkedShow = shows.find((s) => typeof s.seatsLeft === 'number' && s.checkedAt);
+
+          // 관별 그룹핑
+          const byHall = new Map();
+          shows
+            .slice()
+            .sort((a, b) => a.time.localeCompare(b.time))
+            .forEach((s) => {
+              const hallKey =
+                s.format && s.format !== '2D' && !String(s.hall || '').includes(s.format)
+                  ? `${s.hall || '일반관'} · ${s.format}`
+                  : s.hall || s.format || '일반관';
+              if (!byHall.has(hallKey)) byHall.set(hallKey, []);
+              byHall.get(hallKey).push(s);
+            });
+
+          return `
+            <div class="py-4 border-b border-subtle last:border-b-0 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[15px] font-extrabold text-main leading-snug">${escapeHtml(th?.name || tid)}</div>
+                  <div class="text-xs text-sub mt-0.5">
+                    서울 ${escapeHtml(th?.district || '')}${checkedShow ? ` · 빈자리 ${escapeHtml(checkedShow.checkedAt)} 확인` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-action="toggle-fav-theater" data-theater-id="${escapeHtml(tid)}" aria-label="별표" class="w-9 h-9 rounded-xl flex items-center justify-center text-lg transition ${isFav ? 'accent-text' : 'text-sub hover:text-main'}">${isFav ? '★' : '☆'}</button>
+                  <a href="${escapeHtml(th?.url || 'https://www.lottecinema.co.kr/')}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl border border-subtle surface-elevated text-xs font-bold text-main hover:border-strong transition">예매</a>
+                </div>
+              </div>
+              <div class="space-y-3">
+                ${Array.from(byHall.entries())
+                  .map(
+                    ([hallLabel, hallShows]) => `
+                  <div class="space-y-1.5">
+                    <div class="text-xs text-sub font-medium">${escapeHtml(hallLabel)}</div>
+                    <div class="flex flex-wrap gap-2">
+                      ${hallShows
+                        .map((s) => {
+                          const endT = calcEndTime(s.time, mv?.runtime);
+                          const liked = state.likedShowtimes.includes(s.id);
+                          const badge = s.tags?.includes('조조')
+                            ? '<span class="px-1 py-0.2 rounded bg-rose-500/25 text-rose-300 text-[9px] font-extrabold leading-none">조조</span>'
+                            : s.tags?.includes('심야')
+                            ? '<span class="px-1 py-0.2 rounded bg-indigo-500/25 text-indigo-300 text-[9px] font-extrabold leading-none">심야</span>'
+                            : '';
+                          const seatLine =
+                            typeof s.seatsLeft === 'number'
+                              ? `<div class="text-[11px] font-extrabold text-emerald-400 leading-tight mt-0.5">${s.seatsTotal ? `${s.seatsLeft}/${s.seatsTotal}` : `${s.seatsLeft}석`}</div>`
+                              : '';
+                          return `
+                            <button type="button" data-action="open-showtime" data-show-id="${escapeHtml(s.id)}" class="w-[86px] sm:w-[92px] py-2 px-1.5 rounded-xl surface-elevated border ${liked ? 'accent-border accent-soft-bg' : 'border-subtle hover:border-strong'} flex flex-col items-center justify-center text-center transition">
+                              <div class="flex items-center justify-center gap-1">
+                                <span class="text-[15px] font-extrabold text-main leading-tight">${escapeHtml(s.time)}</span>
+                                ${badge}
+                              </div>
+                              <div class="text-[11px] text-sub leading-tight mt-0.5">~${endT}</div>
+                              ${seatLine}
+                            </button>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     function renderMovieDetailModalBody() {
@@ -4569,8 +4769,13 @@
         if (s.movieId !== m.id) return false;
         const th = getTheater(s.theaterId);
         if (!th) return false;
-        if (state.detailRegion === 'fav' && !state.favTheaters.includes(th.id)) return false;
-        if (state.detailRegion !== 'all' && state.detailRegion !== 'fav' && state.detailRegion !== '서울' && th.zone !== state.detailRegion) return false;
+        if (state.detailRegion === 'fav') {
+          if (!state.favTheaters.includes(th.id)) return false;
+        } else if (state.detailDistricts.length > 0) {
+          if (!state.detailDistricts.includes(th.district)) return false;
+        } else if (state.detailRegion !== 'all' && state.detailRegion !== '서울' && th.zone !== state.detailRegion) {
+          return false;
+        }
         if (state.detailHallType === 'general' && s.isSpecial) return false;
         if (state.detailHallType === 'special' && (!s.isSpecial || s.format === '프리미엄관')) return false;
         if (state.detailHallType === 'premium' && s.format !== '프리미엄관' && !(s.tags || []).includes('리클라이너')) return false;
@@ -4656,17 +4861,9 @@
               : ''
           }
 
-          <!-- 모달 내장 브랜드 통합 상영관·시간표 -->
-          <div class="pt-3 border-t border-subtle space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-sm font-extrabold text-main">이 영화를 상영하는 서울 전체 영화관</span>
-                <span class="text-[11px] text-sub ml-1.5">(${detailCov.theaterCount}곳 · ${detailCov.hallCount}개관 · ${detailCov.showCount}회)</span>
-              </div>
-              
-            </div>
-
-            <!-- 13일 전체 날짜 선택 미니 바 -->
+          <!-- 모달 내장 상영관·시간표 (단일 스크롤) -->
+          <div class="pt-4 border-t border-subtle space-y-3.5">
+            <!-- 날짜 선택 미니 바 -->
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               ${DATES
                 .map((d) => {
@@ -4677,54 +4874,49 @@
                 .join('')}
             </div>
 
-            <!-- 브랜드별 상영 지점 집계 배지 -->
-            ${
-              detailCov.brandBreakdown.length > 0
-                ? `<div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-[11px] text-muted">브랜드 통합:</span>
-                    ${detailCov.brandBreakdown.map((b) => `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${getBrandBadgeStyle(b.brand)}">${escapeHtml(b.brand)} ${b.count}곳</span>`).join('')}
-                  </div>`
-                : ''
-            }
-
-            <!-- 지역 & 관 종류 필터 -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1">
-                ${[
-                  { k: 'all', l: '서울 전체' },
-                                    { k: '강남·동남권', l: '강남·동남' },
-                  { k: '도심·용산권', l: '도심·용산' },
-                  { k: '홍대·서북권', l: '홍대·서북' },
-                  { k: '영등포·서남권', l: '영등포·서남' },
-                  { k: '왕십리·동북권', l: '왕십리·동북' }
-                ]
-                  .map(
-                    (r) =>
-                      `<button type="button" data-action="set-detail-region" data-region="${r.k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.detailRegion === r.k ? 'accent-bg' : 'surface-elevated text-sub'}">${r.l}</button>`
-                  )
-                  .join('')}
+            <!-- 지역 선택 헤더 (팝콘각 스타일) -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" data-action="open-detail-district" class="inline-flex items-center gap-1.5 text-lg font-extrabold text-main hover:opacity-80 transition">
+                  <span>${escapeHtml(
+                    state.detailRegion === 'fav'
+                      ? '★ 별표'
+                      : state.detailDistricts.length === 1
+                      ? state.detailDistricts[0]
+                      : state.detailDistricts.length > 1
+                      ? `${state.detailDistricts[0]} 외 ${state.detailDistricts.length - 1}곳`
+                      : '서울'
+                  )}</span>
+                  <span class="text-sm text-sub">∨</span>
+                </button>
+                <span class="text-xs font-semibold text-sub">${detailCov.theaterCount}곳 · ${detailCov.showCount}회</span>
               </div>
-              <div class="flex items-center gap-1">
-                ${[
-                  { k: 'all', l: '모든 관' },
-                  { k: 'general', l: '일반관(2D)' },
-                  { k: 'special', l: '특수·예술관' },
-                  { k: 'premium', l: '프리미엄' }
-                ]
-                  .map(
-                    (h) =>
-                      `<button type="button" data-action="set-detail-hall" data-hall="${h.k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.detailHallType === h.k ? 'accent-soft-bg accent-border border accent-text' : 'surface-elevated text-sub'}">${h.l}</button>`
-                  )
-                  .join('')}
-              </div>
+              <p class="text-[11px] text-sub">서울을 먼저 보여 드려요. 위에서 우리 동네로 바꿀 수 있어요.</p>
             </div>
 
-            <!-- 내장 브랜드 통합 상영관 리스트 -->
-            <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+            <!-- 4등분 관 종류 세그먼트 탭 -->
+            <div class="grid grid-cols-4 rounded-2xl surface-elevated p-1 gap-1">
+              ${[
+                { k: 'all', l: '모두' },
+                { k: 'general', l: '일반관' },
+                { k: 'special', l: '특수관' },
+                { k: 'premium', l: '프리미엄관' }
+              ]
+                .map(
+                  (h) =>
+                    `<button type="button" data-action="set-detail-hall" data-hall="${h.k}" class="py-2 rounded-xl text-xs font-bold transition ${state.detailHallType === h.k ? 'bg-white/15 text-main font-extrabold shadow-sm' : 'text-sub hover:text-main'}">${h.l}</button>`
+                )
+                .join('')}
+            </div>
+
+            <p class="text-[11px] text-sub">끝나는 시각은 조금 다를 수 있어요. 남은 자리/전체 자리는 실시간 지원 극장만 보여요.</p>
+
+            <!-- 단일 스크롤 극장별·관별 상영시간표 -->
+            <div>
               ${
                 movieShows.length === 0
-                  ? (renderLiveApiNoticeHtml(state.detailDate) || `<div class="p-6 rounded-2xl surface-elevated text-center text-sub">선택한 날짜·관 구분에 상영 중인 영화관이 없어요. 상단 다른 날짜를 눌러 보세요.</div>`)
-                  : renderCrossBrandTheaterRowsForMovie(movieShows, m)
+                  ? (renderLiveApiNoticeHtml(state.detailDate) || `<div class="p-6 rounded-2xl surface-elevated text-center text-sub">선택한 지역·날짜·관 구분에 상영 중인 영화관이 없어요.</div>`)
+                  : renderDetailTheaterCards(movieShows, m)
               }
             </div>
           </div>
@@ -4768,7 +4960,7 @@
       }
 
       body.innerHTML =
-        `<div class="text-[11px] font-bold text-sub">${q ? `통합 검색 결과 ${matched.length}편` : '지금 많이 예매한 영화'}</div>` +
+        `<div class="text-[11px] font-bold text-sub">${q ? `검색 결과 ${matched.length}편` : '지금 많이 예매한 영화'}</div>` +
         matched
           .map((m) => {
             const isLiked = state.likedMovies.includes(m.id);
@@ -4897,8 +5089,8 @@
           ${
             typeof s.seatsLeft === 'number'
               ? `<div class="flex items-center justify-between pt-1.5 border-t border-subtle">
-                  <span class="text-sub">롯데시네마 빈자리 현황 (${escapeHtml(s.checkedAt || '방금')} 확인)</span>
-                  <span class="font-extrabold text-emerald-400">남은 좌석 ${s.seatsLeft} / ${s.seatsTotal}석</span>
+                  <span class="text-sub">실시간 빈자리 현황 (${escapeHtml(s.checkedAt || '방금')} 확인)</span>
+                  <span class="font-extrabold text-emerald-400">남은 좌석 ${s.seatsTotal ? `${s.seatsLeft} / ${s.seatsTotal}석` : `${s.seatsLeft}석`}</span>
                 </div>`
               : ''
           }
@@ -5383,23 +5575,58 @@
       });
       document.getElementById('saveSpecialCondBtn').addEventListener('click', () => saveCurrentCondition('special'));
 
-      // 구·시군 모달 내부 컨트롤
+      // 지역 고르기 모달 내부 컨트롤
+      document.getElementById('closeDistrictModalBtn').addEventListener('click', () => {
+        if (state.districtModalTarget === 'detail' && state.detailMovieId) {
+          renderMovieDetailModalBody();
+          openModal('movieDetailModal');
+        } else {
+          closeAllModals();
+        }
+      });
       document.getElementById('districtSidoTabBar').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-dist-sido]');
         if (!btn) return;
-        state.districtModalSido = btn.getAttribute('data-dist-sido');
+        const key = btn.getAttribute('data-dist-sido');
+        state.districtModalSido = key;
+        if (key === 'fav') {
+          state.districtModalFavOnly = true;
+        } else {
+          state.districtModalFavOnly = false;
+        }
         renderDistrictModalContent();
       });
       document.getElementById('clearDistrictSelectionBtn').addEventListener('click', () => {
-        state.districtModalTemp = [];
+        if (state.districtModalSido === 'fav') {
+          state.districtModalFavOnly = true;
+          state.districtModalTemp = [];
+        } else {
+          state.districtModalFavOnly = false;
+          state.districtModalTemp = [];
+        }
         renderDistrictModalContent();
       });
       document.getElementById('applyDistrictBtn').addEventListener('click', () => {
+        if (state.districtModalTarget === 'detail') {
+          if (state.districtModalFavOnly) {
+            state.detailRegion = 'fav';
+            state.detailDistricts = [];
+          } else {
+            state.detailRegion = 'all';
+            state.detailDistricts = [...state.districtModalTemp];
+          }
+          persistState();
+          renderMovieDetailModalBody();
+          openModal('movieDetailModal');
+          return;
+        }
         if (state.districtModalTarget === 'schedule') {
           state.schedDistricts = [...state.districtModalTemp];
+          state.schedRegion = state.districtModalFavOnly ? 'fav' : 'all';
           state.schedTheater = 'all';
         } else {
           state.specDistricts = [...state.districtModalTemp];
+          state.specRegion = state.districtModalFavOnly ? 'fav' : 'all';
         }
         persistState();
         closeAllModals();
@@ -5607,7 +5834,7 @@
                 ageRating: baseMatch?.ageRating || (uniqGenres.includes('애니메이션') || uniqGenres.includes('가족') ? '전체' : uniqGenres.includes('호러') ? '15세' : '12세'),
                 bookingRate: estRate,
                 score: votePct,
-                dailyAudience: baseMatch?.dailyAudience || (finalStatus === 'now' ? 'KOBIS·TMDB 실시간 연동' : '개봉 예정'),
+                dailyAudience: baseMatch?.dailyAudience || (finalStatus === 'now' ? '상영 중' : '개봉 예정'),
                 audience: baseMatch?.audience || (finalStatus === 'now' ? `${relDate.replace(/-/g, '.')} 개봉` : `${relDate.replace(/-/g, '.')} 개봉 예정`),
                 isRerelease: Boolean(baseMatch?.isRerelease || isClassicRerelease),
                 isPresale: finalStatus === 'now' || relDate <= (DATES[6]?.code || todayStr),
@@ -5917,6 +6144,7 @@
           renderAll();
           if (action === 'toggle-like-showtime-modal') openShowtimeAction(sid);
           if (!document.getElementById('movieDetailModal').classList.contains('hidden')) renderMovieDetailModalBody();
+          if (!document.getElementById('districtModal').classList.contains('hidden')) renderDistrictModalContent();
         } else if (action === 'toggle-fav-theater') {
           const tid = el.getAttribute('data-theater-id');
           const idx = state.favTheaters.indexOf(tid);
@@ -5924,14 +6152,18 @@
           else state.favTheaters.push(tid);
           persistState();
           renderAll();
+          if (!document.getElementById('movieDetailModal').classList.contains('hidden')) renderMovieDetailModalBody();
+        } else if (action === 'open-detail-district') {
+          openDistrictModal('detail');
         } else if (action === 'toggle-temp-district') {
+          state.districtModalFavOnly = false;
           const dist = el.getAttribute('data-district');
           const idx = state.districtModalTemp.indexOf(dist);
           if (idx >= 0) {
             state.districtModalTemp.splice(idx, 1);
           } else {
             if (state.districtModalTemp.length >= 5) {
-              showToast('자치구·시/군은 최대 5곳까지 동시에 선택할 수 있어요.');
+              showToast('자치구는 최대 5곳까지 동시에 선택할 수 있어요.');
               return;
             }
             state.districtModalTemp.push(dist);
