@@ -417,9 +417,6 @@
           <button type="button" data-together-filter="movie" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-sub">영화</button>
         </div>
         <div class="flex items-center gap-1.5">
-          <button type="button" id="openNicknameBtn" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-bold text-main">
-            <span id="myNicknameBtnLabel">닉네임 설정</span>
-          </button>
           <button type="button" id="refreshTogetherBtn" aria-label="새로고침" class="w-8 h-8 rounded-xl surface-elevated flex items-center justify-center text-sub hover:text-main transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           </button>
@@ -725,17 +722,6 @@
         </div>
       </div>
     </div>
-    <!-- 10. 닉네임 모달 -->
-    <div id="nicknameModal" class="hidden w-full sm:max-w-xs surface-card rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
-      <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-main">닉네임</h3>
-        <button type="button" data-close-modal="true" class="px-2.5 py-1 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
-      </div>
-      <div class="p-4 space-y-3">
-        <input type="text" id="nicknameInput" maxlength="16" placeholder="이름 또는 닉네임" class="w-full surface-elevated rounded-xl px-3.5 py-2.5 text-sm text-main focus:outline-none accent-border" />
-        <button type="button" id="saveNicknameBtn" class="w-full py-2.5 rounded-xl accent-bg font-extrabold text-xs">확인</button>
-      </div>
-    </div>
   </div>
 
   <!-- 토스트 알림 -->
@@ -886,6 +872,33 @@
 
     function isClubUnlocked() {
       return getStoredClubToken() === EXPECTED_CLUB_TOKEN_HASH;
+    }
+
+    const ANON_VOTER_STORAGE_KEY = 'cinemagi_anon_voter_v1';
+    function getOrCreateAnonSecret() {
+      try {
+        const existing = (localStorage.getItem(ANON_VOTER_STORAGE_KEY) || '').trim();
+        if (/^[a-zA-Z0-9_-]{12,80}$/.test(existing)) return existing;
+      } catch (e) {}
+      const arr = new Uint8Array(16);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      const generated = 'anon_' + Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+      try {
+        localStorage.setItem(ANON_VOTER_STORAGE_KEY, generated);
+      } catch (e) {}
+      return generated;
+    }
+
+    let _cachedMyVoterTag = '';
+    function getMyVoterTag() {
+      if (_cachedMyVoterTag) return _cachedMyVoterTag;
+      const secret = getOrCreateAnonSecret();
+      _cachedMyVoterTag = 'v_' + sha256HexSync(('cinemagi_voter::' + secret).normalize('NFC')).slice(0, 14);
+      return _cachedMyVoterTag;
     }
 
     function sanitizeBookingUrl(raw, fallback = 'https://cgv.co.kr/cnm/movieBook/cinema') {
@@ -3272,20 +3285,8 @@
       }
     }
 
-    function promptNicknameModal(pendingItem = null) {
-      TOGETHER_STATE.pendingToggleItem = pendingItem;
-      const inp = document.getElementById('nicknameInput');
-      if (inp) inp.value = state.myNickname || '';
-      openModal('nicknameModal');
-      setTimeout(() => inp && inp.focus(), 60);
-    }
-
     async function toggleTogetherItem(itemPayload) {
       if (!itemPayload || !itemPayload.key) return;
-      if (!state.myNickname) {
-        promptNicknameModal(itemPayload);
-        return;
-      }
       if (TOGETHER_STATE.kvUnbound) {
         showToast('Cloudflare 설정 → 바인딩에 SHARE_KV를 연결해 주세요.');
         return;
@@ -3296,7 +3297,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'toggle',
-            nickname: state.myNickname,
+            voterSecret: getOrCreateAnonSecret(),
+            nickname: getMyVoterTag(),
             item: itemPayload
           })
         });
@@ -4170,7 +4172,7 @@
 
       return `
         <button type="button" data-action="open-showtime" data-show-id="${escapeHtml(s.id)}" class="min-w-[94px] px-3 py-2.5 rounded-2xl surface-chip hover:border-strong ${
-          liked || tgUsers.includes(state.myNickname) ? 'accent-border border' : ''
+          liked || tgUsers.includes(getMyVoterTag()) ? 'accent-border border' : ''
         } text-left transition flex flex-col justify-center">
           <div class="flex items-center gap-1.5">
             <span class="text-sm font-extrabold text-main tracking-tight">${escapeHtml(s.time)}</span>
@@ -4985,10 +4987,6 @@
     }
 
     function renderTogetherView() {
-      const nickLbl = document.getElementById('myNicknameBtnLabel');
-      if (nickLbl) {
-        nickLbl.textContent = state.myNickname ? `${state.myNickname} ✎` : '닉네임 입력';
-      }
 
       document.querySelectorAll('#togetherFilterBar [data-together-filter]').forEach((btn) => {
         const act = btn.getAttribute('data-together-filter') === state.togetherFilter;
@@ -5023,15 +5021,8 @@
       box.innerHTML = list
         .map((it) => {
           const users = Array.isArray(it.users) ? it.users : [];
-          const mine = Boolean(state.myNickname && users.includes(state.myNickname));
-          const userBadges = users
-            .map(
-              (u) =>
-                `<span class="px-2 py-0.5 rounded-md ${
-                  u === state.myNickname ? 'accent-soft-bg accent-text font-extrabold' : 'surface-elevated text-sub font-semibold'
-                } text-[11px]">${escapeHtml(u)}</span>`
-            )
-            .join('');
+          const count = typeof it.count === 'number' ? it.count : users.length;
+          const mine = users.includes(getMyVoterTag());
 
           if (it.type === 'show') {
             const matchedMv =
@@ -5063,9 +5054,8 @@
                     <a href="${escapeHtml(bookUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-extrabold">예매</a>
                   </div>
                 </div>
-                <div class="pt-2 border-t border-subtle flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[11px] font-extrabold accent-text mr-1">🙋 ${users.length}명</span>
-                  ${userBadges}
+                <div class="pt-2 border-t border-subtle flex items-center justify-between">
+                  <span class="text-xs font-extrabold accent-text">🙋 ${count}명</span>
                 </div>
               </div>
             `;
@@ -5094,9 +5084,8 @@
                   ${mine ? '참여 중 ✓' : '🙋 같이 볼래요'}
                 </button>
               </div>
-              <div class="pt-2 border-t border-subtle flex items-center gap-1.5 flex-wrap">
-                <span class="text-[11px] font-extrabold accent-text mr-1">🙋 ${users.length}명</span>
-                ${userBadges}
+              <div class="pt-2 border-t border-subtle flex items-center justify-between">
+                <span class="text-xs font-extrabold accent-text">🙋 ${count}명</span>
               </div>
             </div>
           `;
@@ -5126,8 +5115,7 @@
       'myRegionModal',
       'writeWatchedModal',
       'tasteModal',
-      'settingsModal',
-      'nicknameModal'
+      'settingsModal'
     ];
 
     function openModal(targetId) {
@@ -5296,11 +5284,11 @@
         <div class="p-5 space-y-4 text-xs">
           ${(() => {
             const tgUsers = getTogetherUsers(makeTogetherMovieKey(m.title));
-            const tgMine = Boolean(state.myNickname && tgUsers.includes(state.myNickname));
+            const tgMine = tgUsers.includes(getMyVoterTag());
             return `
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <button type="button" data-action="toggle-together-movie" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-3 rounded-xl border font-extrabold flex items-center justify-center gap-1 ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
-                  <span>🙋 같이 볼래요${tgUsers.length > 0 ? ` (${tgUsers.length})` : ''}</span>
+                  <span>${tgMine ? '🙋 참여 중 ✓' : '🙋 같이 볼래요'}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}</span>
                 </button>
                 <button type="button" data-action="toggle-like-movie-modal" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 ${isLiked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}"></i>
@@ -5319,7 +5307,6 @@
                   <a href="${watchaUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-2 rounded-xl surface-elevated text-sub hover:text-main font-bold text-center">왓챠</a>
                 </div>
               </div>
-              ${tgUsers.length > 0 ? `<div class="flex items-center gap-1.5 flex-wrap px-3 py-2 rounded-xl surface-elevated"><span class="text-[11px] font-extrabold accent-text">🙋 ${tgUsers.length}명</span>${tgUsers.map((u) => `<span class="text-[11px] ${u === state.myNickname ? 'font-extrabold text-main' : 'text-sub'}">${escapeHtml(u)}</span>`).join('<span class="text-muted">·</span>')}</div>` : ''}
             `;
           })()}
 
@@ -5521,12 +5508,11 @@
 
         ${(() => {
           const tgUsers = getTogetherUsers(makeTogetherShowKey(s, mv));
-          const tgMine = Boolean(state.myNickname && tgUsers.includes(state.myNickname));
+          const tgMine = tgUsers.includes(getMyVoterTag());
           return `
-            ${tgUsers.length > 0 ? `<div class="px-3.5 py-2.5 rounded-2xl surface-elevated flex items-center gap-1.5 flex-wrap text-xs"><span class="font-extrabold accent-text mr-1">🙋 ${tgUsers.length}명</span>${tgUsers.map((u) => `<span class="${u === state.myNickname ? 'font-extrabold text-main' : 'text-sub'}">${escapeHtml(u)}</span>`).join('<span class="text-muted">·</span>')}</div>` : ''}
             <div class="flex items-center gap-2">
               <button type="button" data-action="toggle-together-showtime" data-show-id="${escapeHtml(s.id)}" class="px-3.5 py-2.5 rounded-xl border ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-extrabold">
-                🙋 같이 볼래요${tgUsers.length > 0 ? ` (${tgUsers.length})` : ''}
+                ${tgMine ? '🙋 참여 중 ✓' : '🙋 같이 볼래요'}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}
               </button>
               <button type="button" data-action="toggle-like-showtime-modal" data-show-id="${escapeHtml(s.id)}" class="px-3 py-2.5 rounded-xl border ${liked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-bold">
                 ${liked ? '♥ 찜됨' : '♡ 찜'}
@@ -6087,44 +6073,7 @@
         state.togetherFilter = btn.getAttribute('data-together-filter') || 'all';
         renderTogetherView();
       });
-      document.getElementById('openNicknameBtn').addEventListener('click', () => promptNicknameModal(null));
       document.getElementById('refreshTogetherBtn').addEventListener('click', () => fetchTogetherBoard(false));
-
-      const submitNickname = async () => {
-        const val = document.getElementById('nicknameInput').value.replace(/[<>]/g, '').trim().slice(0, 16);
-        if (!val) {
-          showToast('닉네임을 입력해 주세요.');
-          return;
-        }
-        const prevNick = state.myNickname;
-        state.myNickname = val;
-        persistState();
-        const pending = TOGETHER_STATE.pendingToggleItem;
-        TOGETHER_STATE.pendingToggleItem = null;
-        closeAllModals();
-        renderAll();
-
-        if (prevNick && prevNick !== val && !TOGETHER_STATE.kvUnbound && location.protocol !== 'file:') {
-          try {
-            const r = await fetch('/api/together', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'rename', oldNickname: prevNick, newNickname: val })
-            });
-            const d = await r.json().catch(() => null);
-            if (d && d.ok) setTogetherItems(d.items || []);
-          } catch (e) {}
-          renderAll();
-        }
-
-        if (pending) {
-          await toggleTogetherItem(pending);
-        }
-      };
-      document.getElementById('saveNicknameBtn').addEventListener('click', submitNickname);
-      document.getElementById('nicknameInput').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') submitNickname();
-      });
 
       // 영화 탭 컨트롤
       document.getElementById('movieSubTabBar').addEventListener('click', (e) => {

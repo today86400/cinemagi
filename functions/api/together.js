@@ -1,9 +1,10 @@
 /**
- * 무비막이 — 실시간 공용 '같이 볼래요' 체크·집계 API (Cloudflare Pages Functions + Workers KV)
+ * 무비막이 — 실시간 공용 '같이 볼래요' 익명 인원수 집계 API (Cloudflare Pages Functions + Workers KV)
  * 바인딩 변수명: SHARE_KV
- * 보안 패치 적용:
- *  1) 예매 URL(공식 극장 도메인) 및 포스터 URL(TMDB) 화이트리스트 검증
- *  2) 모임 입장 토큰(X-Club-Token) 인증 및 동일 출처(Same-Origin) CORS 제한
+ * 특징:
+ *  - 이름/닉네임 입력 없이 기기별 익명 시크릿의 단방향 해시(v_...)로 1인 1카운트 토글
+ *  - 예매 URL(공식 극장 도메인) 및 포스터 URL(TMDB) 화이트리스트 검증
+ *  - 모임 입장 토큰(X-Club-Token) 인증 및 동일 출처(Same-Origin) CORS 제한
  */
 
 const KV_BOARD_KEY = 'cinemagi_together_v1';
@@ -63,6 +64,11 @@ async function sha256HexWeb(str) {
     .join('');
 }
 
+async function makeVoterTag(secret) {
+  const hex = await sha256HexWeb('cinemagi_voter::' + secret);
+  return 'v_' + hex.slice(0, 14);
+}
+
 async function verifyClubAccess(request, env) {
   const reqOrigin = request.headers.get('Origin') || '';
   const selfOrigin = new URL(request.url).origin;
@@ -90,13 +96,6 @@ export async function onRequestOptions(context) {
 
 function getKstTodayYmd() {
   return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-}
-
-function cleanNickname(raw) {
-  return String(raw || '')
-    .replace(/[\r\n\t<>'"`]/g, '')
-    .trim()
-    .slice(0, 16);
 }
 
 function cleanText(raw, maxLen = 120) {
@@ -139,21 +138,40 @@ function sanitizePosterUrl(raw) {
   }
 }
 
-function pruneAndSortItems(rawItems) {
+async function anonymizeUsersList(users) {
+  if (!Array.isArray(users)) return [];
+  const out = [];
+  for (const u of users) {
+    const s = String(u || '').trim();
+    if (!s) continue;
+    if (/^v_[0-9a-f]{14,24}$/.test(s)) {
+      out.push(s);
+    } else {
+      const legacyHex = await sha256HexWeb('legacy_voter::' + s);
+      out.push('v_' + legacyHex.slice(0, 14));
+    }
+  }
+  return Array.from(new Set(out));
+}
+
+async function pruneAndSortItems(rawItems) {
   const todayYmd = getKstTodayYmd();
-  const valid = (Array.isArray(rawItems) ? rawItems : [])
-    .filter((it) => {
-      if (!it || typeof it !== 'object' || !it.key) return false;
-      if (!Array.isArray(it.users) || it.users.length === 0) return false;
-      if (it.type === 'show' && it.date && it.date < todayYmd) return false;
-      return true;
-    })
-    .map((it) => {
-      const copy = { ...it };
-      if ('url' in copy) copy.url = sanitizeBookingUrl(copy.url);
-      if ('posterUrl' in copy) copy.posterUrl = sanitizePosterUrl(copy.posterUrl);
-      return copy;
-    });
+  const filtered = (Array.isArray(rawItems) ? rawItems : []).filter((it) => {
+    if (!it || typeof it !== 'object' || !it.key) return false;
+    if (!Array.isArray(it.users) || it.users.length === 0) return false;
+    if (it.type === 'show' && it.date && it.date < todayYmd) return false;
+    return true;
+  });
+
+  const valid = [];
+  for (const it of filtered) {
+    const anonUsers = await anonymizeUsersList(it.users);
+    if (anonUsers.length === 0) continue;
+    const copy = { ...it, users: anonUsers, count: anonUsers.length };
+    if ('url' in copy) copy.url = sanitizeBookingUrl(copy.url);
+    if ('posterUrl' in copy) copy.posterUrl = sanitizePosterUrl(copy.posterUrl);
+    valid.push(copy);
+  }
 
   valid.sort((a, b) => {
     if (b.users.length !== a.users.length) return b.users.length - a.users.length;
@@ -172,14 +190,14 @@ async function readBoard(kv) {
   try {
     const data = await kv.get(KV_BOARD_KEY, 'json');
     if (data && Array.isArray(data.items)) {
-      return pruneAndSortItems(data.items);
+      return await pruneAndSortItems(data.items);
     }
   } catch {}
   return [];
 }
 
 async function writeBoard(kv, items) {
-  const cleaned = pruneAndSortItems(items);
+  const cleaned = await pruneAndSortItems(items);
   await kv.put(
     KV_BOARD_KEY,
     JSON.stringify({
@@ -218,30 +236,13 @@ export async function onRequestPost(context) {
     return jsonResponse(request, { ok: false, error: '잘못된 요청 형식입니다.' }, 400);
   }
 
-  const action = body?.action || 'toggle';
+  const rawSecret = String(body?.voterSecret || '').trim();
+  if (!/^[a-zA-Z0-9_-]{12,80}$/.test(rawSecret)) {
+    return jsonResponse(request, { ok: false, error: '유효하지 않은 참여 식별값입니다.' }, 400);
+  }
+  const voterTag = await makeVoterTag(rawSecret);
+
   const items = await readBoard(env.SHARE_KV);
-
-  if (action === 'rename') {
-    const oldNick = cleanNickname(body?.oldNickname);
-    const newNick = cleanNickname(body?.newNickname);
-    if (!oldNick || !newNick || oldNick === newNick) {
-      return jsonResponse(request, { ok: true, items });
-    }
-    items.forEach((it) => {
-      if (!Array.isArray(it.users)) return;
-      if (it.users.includes(oldNick)) {
-        it.users = Array.from(new Set(it.users.map((u) => (u === oldNick ? newNick : u))));
-      }
-    });
-    const saved = await writeBoard(env.SHARE_KV, items);
-    return jsonResponse(request, { ok: true, items: saved });
-  }
-
-  const nickname = cleanNickname(body?.nickname);
-  if (!nickname) {
-    return jsonResponse(request, { ok: false, error: '닉네임을 입력해 주세요.' }, 400);
-  }
-
   const rawItem = body?.item;
   const key = cleanText(rawItem?.key, 180);
   const type = rawItem?.type === 'show' ? 'show' : 'movie';
@@ -253,13 +254,13 @@ export async function onRequestPost(context) {
   let joined = false;
 
   if (target) {
-    const idx = target.users.indexOf(nickname);
+    const idx = target.users.indexOf(voterTag);
     if (idx >= 0) {
       target.users.splice(idx, 1);
       joined = false;
     } else {
       if (target.users.length < MAX_USERS_PER_ITEM) {
-        target.users.push(nickname);
+        target.users.push(voterTag);
       }
       joined = true;
     }
@@ -289,7 +290,7 @@ export async function onRequestPost(context) {
             movieId: cleanText(rawItem?.movieId, 60),
             movieTitle: cleanText(rawItem?.movieTitle, 100),
             posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
-            users: [nickname],
+            users: [voterTag],
             updatedAt: Date.now()
           }
         : {
@@ -299,7 +300,7 @@ export async function onRequestPost(context) {
             movieTitle: cleanText(rawItem?.movieTitle, 100),
             posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
             releaseDate: cleanText(rawItem?.releaseDate, 12),
-            users: [nickname],
+            users: [voterTag],
             updatedAt: Date.now()
           };
     items.push(target);
