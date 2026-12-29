@@ -750,7 +750,6 @@
         <div class="inline-flex items-center justify-center w-11 h-11 rounded-2xl accent-soft-bg accent-text font-extrabold text-lg mb-1">🎬</div>
         <div class="text-[11px] font-extrabold accent-text tracking-wide">무비막이 · 멤버 전용</div>
         <h2 class="text-lg font-extrabold text-main">우리 모임 이름은?</h2>
-        <p class="text-xs text-sub">모임 이름을 입력하면 영화 시간표와 같이 볼래요 게시판이 열립니다.</p>
       </div>
       <div class="space-y-2.5">
         <input
@@ -778,6 +777,8 @@
     // 0. 모임 전용 입장 게이트 & 예매 URL 화이트리스트 보안 모듈
     // =========================================================================
     const CLUB_GATE_STORAGE_KEY = 'cinemagi_club_token_v1';
+    const CLUB_GATE_TTL_DAYS = 30; // 입장 유지 주기(일)
+    const CLUB_GATE_TTL_MS = CLUB_GATE_TTL_DAYS * 24 * 60 * 60 * 1000;
     const EXPECTED_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
     const ALLOWED_BOOKING_DOMAINS = [
       'cgv.co.kr',
@@ -866,7 +867,18 @@
 
     function getStoredClubToken() {
       try {
-        return (localStorage.getItem(CLUB_GATE_STORAGE_KEY) || '').trim().toLowerCase();
+        const raw = localStorage.getItem(CLUB_GATE_STORAGE_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token || !parsed.savedAt) {
+          localStorage.removeItem(CLUB_GATE_STORAGE_KEY);
+          return '';
+        }
+        if (Date.now() - Number(parsed.savedAt) > CLUB_GATE_TTL_MS) {
+          localStorage.removeItem(CLUB_GATE_STORAGE_KEY);
+          return '';
+        }
+        return String(parsed.token).trim().toLowerCase();
       } catch (e) {
         return '';
       }
@@ -6800,7 +6812,7 @@
         const digest = await computeClubHash(raw);
         if (digest === EXPECTED_CLUB_TOKEN_HASH) {
           try {
-            localStorage.setItem(CLUB_GATE_STORAGE_KEY, digest);
+            localStorage.setItem(CLUB_GATE_STORAGE_KEY, JSON.stringify({ token: digest, savedAt: Date.now() }));
           } catch (e) {}
           gateError?.classList.add('hidden');
           gateOverlay?.classList.add('hidden');
