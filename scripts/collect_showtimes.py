@@ -2,14 +2,17 @@
 """
 무비막이 — CGV · 메가박스 · 디트릭스(독립·예술관/씨네Q) 서울 상영시간표 자동 수집기
 하루 2회(오전 7시, 오후 3시 KST) 13일치 data/showtimes.json을 갱신하며,
+운영 종료된 원격 mcp.aka.page 대신 로컬 daiso-mcp 브리지/CLI 및 메가박스 공식 API를 사용합니다.
 롯데시네마 실시간 시간표 및 잔여 좌석은 functions/api/showtimes.js가 실시간 병합합니다.
 """
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
+import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,10 +27,8 @@ BROWSER_UA = (
 )
 
 MEGABOX_API_URL = "https://www.megabox.co.kr/on/oh/ohc/Brch/schedulePage.do"
-CGV_MCP_THEATERS_URL = "https://mcp.aka.page/api/cgv/theaters"
-CGV_MCP_TIMETABLE_URL = "https://mcp.aka.page/api/cgv/timetable"
-MEGABOX_MCP_THEATERS_URL = "https://mcp.aka.page/api/megabox/theaters"
-DTRYX_MCP_SEATS_URL = "https://mcp.aka.page/api/dtryx/seats"
+MCP_BASE_URL = os.environ.get("MCP_BASE_URL", "http://127.0.0.1:18787").rstrip("/")
+DAISO_CLI_BIN = os.environ.get("DAISO_CLI_BIN", "/tmp/daiso-mcp/dist/bin.js")
 
 # 영업 종료된 지점(명동역씨네라이브러리 등) 제외 목록
 CLOSED_CGV_KEYS = {"명동역씨네라이브러리", "명동역"}
@@ -122,6 +123,21 @@ def normalize_time(raw: Any) -> str:
     return ""
 
 
+def normalize_age_rating(raw: Any) -> str:
+    s = str(raw or "").strip().upper()
+    if not s:
+        return ""
+    if "전체" in s or s == "ALL":
+        return "전체"
+    if "청소년" in s or "청불" in s or "18" in s or "19" in s:
+        return "청불"
+    if "15" in s:
+        return "15세"
+    if "12" in s:
+        return "12세"
+    return ""
+
+
 def effective_minutes(hhmm: str) -> int:
     parts = hhmm.split(":")
     if len(parts) != 2:
@@ -129,6 +145,20 @@ def effective_minutes(hhmm: str) -> int:
     h, m = int(parts[0]), int(parts[1])
     raw = h * 60 + m
     return raw + 1440 if h < 6 else raw
+
+
+def extract_event_tags(raw: Any) -> list[str]:
+    s = str(raw or "")
+    out: list[str] = []
+    if re.search(r"무대인사", s, flags=re.I):
+        out.append("무대인사")
+    if re.search(r"\bGV\b|관객과의\s*대화|시네마\s*토크", s, flags=re.I):
+        out.append("GV")
+    if re.search(r"라이브\s*뷰잉|LIVE\s*VIEWING", s, flags=re.I):
+        out.append("라이브뷰잉")
+    if re.search(r"시사회", s, flags=re.I):
+        out.append("시사회")
+    return out
 
 
 def clean_movie_title(raw: Any) -> str:
@@ -148,6 +178,19 @@ def clean_movie_title(raw: Any) -> str:
         flags=re.I,
     )
     return t.strip()
+
+
+def norm_title_key(raw: Any) -> str:
+    s = str(raw or "").strip()
+    if ";" in s:
+        s = s.split(";")[-1].strip()
+    s = re.sub(r"\[[^\]]*\]", "", s)
+    s = re.sub(r"<[^>]*>", "", s)
+    s = re.sub(r"\([^)]*\)", "", s)
+    s = re.sub(r"(?:^|[\s._·-])(4dx|imax|screenx|dolby|atmos|mx4d|laser|2d|3d|4k)(?=$|[\s._·-])", " ", s, flags=re.I)
+    s = re.sub(r"(4dx|imax|screenx|dolby|atmos|mx4d|2d|3d|4k)$", "", s, flags=re.I)
+    s = re.sub(r"(더빙판|자막판|더빙|자막|감독판|확장판|리마스터링|디지털)$", "", s)
+    return re.sub(r"[^가-힣a-zA-Z0-9]", "", s).lower()
 
 
 def detect_format(screen_name: str, extra: str = "", is_indep_venue: bool = False) -> tuple[str, bool]:
@@ -210,6 +253,43 @@ def normalize_cgv_branch_key(name: str) -> str:
     return re.sub(r"^(CGV\s*)", "", str(name or "").strip(), flags=re.I).replace(" ", "")
 
 
+def daiso_query(api_path: str, params: dict[str, Any], session: requests.Session, timeout: int = 25) -> dict | list:
+    """1) 로컬 daiso-mcp HTTP 브리지(또는 사용자 지정 MCP_BASE_URL) 우선 호출 -> 2) 로컬 CLI(dist/bin.js) 폴백."""
+    last_exc: Exception | None = None
+    if MCP_BASE_URL and "mcp.aka.page" not in MCP_BASE_URL:
+        try:
+            r = session.get(f"{MCP_BASE_URL}{api_path}", params=params, timeout=timeout)
+            if r.ok:
+                payload = r.json()
+                if not (isinstance(payload, dict) and payload.get("success") is False):
+                    return payload
+        except Exception as exc:
+            last_exc = exc
+
+    if DAISO_CLI_BIN and Path(DAISO_CLI_BIN).exists():
+        cmd = ["node", DAISO_CLI_BIN, "get", api_path]
+        for k, v in params.items():
+            if v is not None and v != "":
+                cmd.extend([f"--{k}", str(v)])
+        cmd.append("--json")
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 10, check=False)
+            out = (proc.stdout or "").strip()
+            if proc.returncode == 0 and out:
+                idx = out.find("{")
+                arr_idx = out.find("[")
+                start_idx = min(x for x in (idx, arr_idx) if x >= 0) if (idx >= 0 or arr_idx >= 0) else 0
+                return json.loads(out[start_idx:])
+            if proc.stderr:
+                last_exc = RuntimeError(proc.stderr.strip()[:240])
+        except Exception as exc:
+            last_exc = exc
+
+    if last_exc:
+        raise last_exc
+    raise RuntimeError(f"로컬 daiso-mcp 조회 경로를 사용할 수 없습니다: {api_path}")
+
+
 def resolve_megabox_branches(session: requests.Session, ymd_compact: str) -> list[dict]:
     by_no = {b["brchNo"]: dict(b) for b in MEGABOX_SEOUL_BRANCHES}
     known_ids = {b["id"] for b in MEGABOX_SEOUL_BRANCHES}
@@ -220,6 +300,7 @@ def resolve_megabox_branches(session: requests.Session, ymd_compact: str) -> lis
             MEGABOX_API_URL,
             headers={
                 "User-Agent": BROWSER_UA,
+                "Accept": "application/json, text/javascript, */*; q=0.01",
                 "X-Requested-With": "XMLHttpRequest",
                 "Referer": "https://www.megabox.co.kr/theater/time",
                 "Origin": "https://www.megabox.co.kr",
@@ -244,99 +325,132 @@ def resolve_megabox_branches(session: requests.Session, ymd_compact: str) -> lis
     except Exception:
         pass
 
-    # 2) 만약 s57(더 부티크 목동현대백화점)이 아직 없다면 MCP 극장 검색 폴백
+    # 2) 만약 s57(더 부티크 목동현대백화점)이 아직 없다면 로컬 daiso-mcp 극장 검색 폴백
     if "s57" not in known_ids:
         try:
-            mr = session.get(MEGABOX_MCP_THEATERS_URL, params={"keyword": "목동", "limit": 10}, timeout=12)
-            if mr.ok:
-                mp = mr.json()
-                items = mp.get("theaters") or mp.get("data", {}).get("theaters") or mp.get("items") or (mp if isinstance(mp, list) else [])
-                for it in items:
-                    bno = str(it.get("theaterId") or it.get("brchNo") or it.get("code") or "").strip()
-                    bnm = str(it.get("theaterName") or it.get("name") or it.get("brchNm") or "").strip()
-                    if bno and "현대" in bnm and bno not in by_no:
-                        by_no[bno] = {"brchNo": bno, **MEGABOX_DYNAMIC_MAP["더부티크목동현대백화점"]}
-                        known_ids.add("s57")
-                        break
+            mp = daiso_query("/api/megabox/theaters", {"keyword": "목동", "limit": 10}, session, timeout=15)
+            if isinstance(mp, dict):
+                items = mp.get("theaters") or (mp.get("data") or {}).get("theaters") or mp.get("items") or []
+            elif isinstance(mp, list):
+                items = mp
+            else:
+                items = []
+            for it in items:
+                bno = str(it.get("theaterId") or it.get("brchNo") or it.get("code") or "").strip()
+                bnm = str(it.get("theaterName") or it.get("name") or it.get("brchNm") or "").strip()
+                if bno and "현대" in bnm and bno not in by_no:
+                    by_no[bno] = {"brchNo": bno, **MEGABOX_DYNAMIC_MAP["더부티크목동현대백화점"]}
+                    known_ids.add("s57")
+                    break
         except Exception:
             pass
 
     return list(by_no.values())
 
 
-def fetch_cgv_for_date(date_ymd: str, session: requests.Session) -> tuple[list[dict], list[dict], str | None]:
-    ymd_compact = date_ymd.replace("-", "")
-    theaters: list[dict] = []
-    showtimes: list[dict] = []
-
+def resolve_cgv_seoul_theaters(ymd_compact: str, session: requests.Session) -> tuple[list[dict], str | None]:
     try:
-        r = session.get(
-            CGV_MCP_THEATERS_URL,
-            params={"playDate": ymd_compact, "regionCode": "01"},
-            timeout=20,
+        payload = daiso_query(
+            "/api/cgv/theaters",
+            {"playDate": ymd_compact, "regionCode": "01", "limit": 50},
+            session,
+            timeout=25,
         )
-        r.raise_for_status()
-        payload = r.json()
     except Exception as exc:
-        return theaters, showtimes, f"CGV 극장 목록 조회 실패: {exc}"
+        return [], f"CGV 극장 목록 조회 실패: {exc}"
 
-    raw_theaters = (
-        payload.get("theaters")
-        or payload.get("data", {}).get("theaters")
-        or payload.get("items")
-        or (payload if isinstance(payload, list) else [])
-    )
+    if isinstance(payload, dict):
+        raw_theaters = (
+            payload.get("theaters")
+            or (payload.get("data") or {}).get("theaters")
+            or payload.get("items")
+            or []
+        )
+    elif isinstance(payload, list):
+        raw_theaters = payload
+    else:
+        raw_theaters = []
 
-    seen_ids: set[str] = set()
+    resolved: list[dict] = []
+    seen_codes: set[str] = set()
     for th in raw_theaters:
         code = str(th.get("theaterCode") or th.get("siteNo") or th.get("code") or "").strip()
         raw_name = str(th.get("theaterName") or th.get("name") or th.get("siteNm") or "").strip()
-        if not code or not raw_name:
+        if not code or not raw_name or code in seen_codes:
             continue
 
         key = normalize_cgv_branch_key(raw_name)
         if key in CLOSED_CGV_KEYS:
             continue
 
+        seen_codes.add(code)
         mapped = CGV_SEOUL_MAP.get(key)
         district = mapped["district"] if mapped else infer_district_from_text(th.get("address", ""))
         zone = mapped["zone"] if mapped else infer_zone_from_district(district)
         tid = mapped["id"] if mapped else f"cgv_{code}"
         tname = mapped["name"] if mapped else (raw_name if raw_name.upper().startswith("CGV") else f"CGV {raw_name}")
+        resolved.append({
+            "code": code,
+            "id": tid,
+            "name": tname,
+            "brand": "CGV",
+            "region": "서울",
+            "district": district,
+            "zone": zone,
+            "address": str(th.get("address") or f"서울 {district}"),
+            "url": f"https://cgv.co.kr/cnm/movieBook/cinema?siteNo={code}",
+        })
 
-        if tid not in seen_ids:
-            seen_ids.add(tid)
-            theaters.append({
-                "id": tid,
-                "name": tname,
-                "brand": "CGV",
-                "region": "서울",
-                "district": district,
-                "zone": zone,
-                "address": str(th.get("address") or f"서울 {district}"),
-                "url": f"https://cgv.co.kr/cnm/cgvChart/theater?siteNo={code}",
-            })
+    if not resolved:
+        return [], "CGV 서울 극장 목록 0건"
+    return resolved, None
 
+
+def fetch_cgv_for_date(
+    date_ymd: str,
+    session: requests.Session,
+    cached_cgv_theaters: list[dict],
+) -> tuple[list[dict], list[dict], str | None]:
+    ymd_compact = date_ymd.replace("-", "")
+    day_theaters, err = resolve_cgv_seoul_theaters(ymd_compact, session)
+    active_theaters = day_theaters if day_theaters else cached_cgv_theaters
+    if not active_theaters:
+        return [], [], err or "CGV 극장 목록 없음"
+
+    theaters_out = [{k: v for k, v in th.items() if k != "code"} for th in active_theaters]
+    showtimes: list[dict] = []
+
+    def fetch_one_theater(th_meta: dict) -> list[dict]:
+        code = th_meta["code"]
+        tid = th_meta["id"]
+        tname = th_meta["name"]
+        local_shows: list[dict] = []
         try:
-            tr = session.get(
-                CGV_MCP_TIMETABLE_URL,
-                params={"playDate": ymd_compact, "theaterCode": code},
-                timeout=20,
+            tdata = daiso_query(
+                "/api/cgv/timetable",
+                {"playDate": ymd_compact, "theaterCode": code, "limit": 200},
+                session,
+                timeout=25,
             )
-            if not tr.ok:
-                continue
-            tdata = tr.json()
-            rows = (
-                tdata.get("timetable")
-                or tdata.get("data", {}).get("timetable")
-                or tdata.get("items")
-                or (tdata if isinstance(tdata, list) else [])
-            )
+            if isinstance(tdata, dict):
+                rows = (
+                    tdata.get("timetable")
+                    or (tdata.get("data") or {}).get("timetable")
+                    or tdata.get("items")
+                    or []
+                )
+            elif isinstance(tdata, list):
+                rows = tdata
+            else:
+                rows = []
+
             for idx, it in enumerate(rows):
                 title = clean_movie_title(it.get("movieName") or it.get("movieTitle") or it.get("movNm"))
                 start_time = normalize_time(it.get("startTime") or it.get("playStartTime") or it.get("scnStrtTm"))
                 if not title or not start_time:
                     continue
+                end_time = normalize_time(it.get("endTime") or it.get("playEndTime") or it.get("scnEndTm"))
+                age_rating = normalize_age_rating(it.get("rating") or it.get("watchGradeNm") or it.get("ageRating"))
 
                 hall = str(it.get("hallName") or it.get("screenName") or it.get("scnsNm") or "일반관").strip()
                 extra = f"{it.get('screenType') or ''} {it.get('format') or ''} {it.get('movieType') or ''}"
@@ -349,8 +463,11 @@ def fetch_cgv_for_date(date_ymd: str, session: requests.Session) -> tuple[list[d
                     tags.append("조조")
                 if is_late:
                     tags.append("심야")
+                for tg in extract_event_tags(it.get("movieName") or it.get("movieTitle") or it.get("movNm")):
+                    if tg not in tags:
+                        tags.append(tg)
 
-                showtimes.append({
+                local_shows.append({
                     "id": f"{date_ymd}_{tid}_{code}_{idx}_{start_time}",
                     "date": date_ymd,
                     "theaterId": tid,
@@ -358,6 +475,8 @@ def fetch_cgv_for_date(date_ymd: str, session: requests.Session) -> tuple[list[d
                     "movieId": f"live_mv_{title}",
                     "movieTitle": title,
                     "time": start_time,
+                    "endTime": end_time or None,
+                    "ageRating": age_rating or None,
                     "hall": hall,
                     "format": fmt,
                     "isSpecial": is_special,
@@ -368,10 +487,14 @@ def fetch_cgv_for_date(date_ymd: str, session: requests.Session) -> tuple[list[d
                     "checkedAt": None,
                 })
         except Exception:
-            continue
-        time.sleep(0.1)
+            return []
+        return local_shows
 
-    return theaters, showtimes, None
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        for batch in pool.map(fetch_one_theater, active_theaters):
+            showtimes.extend(batch)
+
+    return theaters_out, showtimes, (None if showtimes else (err or "CGV 시간표 응답 0건"))
 
 
 def fetch_megabox_for_date(
@@ -395,6 +518,9 @@ def fetch_megabox_for_date(
             "address": f"서울 {b['district']}",
             "url": f"https://www.megabox.co.kr/theater/time?brchNo={b['brchNo']}",
         })
+        branch_rows_added = 0
+
+        # 1차: 메가박스 공식 schedulePage.do 직접 조회
         try:
             r = session.post(
                 MEGABOX_API_URL,
@@ -415,52 +541,117 @@ def fetch_megabox_for_date(
                 },
                 timeout=20,
             )
-            if not r.ok:
-                continue
-            data = r.json()
-            rows = (data.get("megaMap") or {}).get("movieFormList") or []
-            if rows:
-                ok_count += 1
-            for idx, it in enumerate(rows):
-                title = clean_movie_title(it.get("movieNm") or it.get("rpstMovieNm"))
-                start_time = normalize_time(it.get("playStartTime"))
-                if not title or not start_time:
-                    continue
-                hall = str(it.get("theabExpoNm") or it.get("theabNo") or "일반관").strip()
-                fmt, is_special = detect_format(
-                    hall,
-                    f"{it.get('playKindNm') or ''} {it.get('playTyCdNm') or ''}",
-                )
-                mins = effective_minutes(start_time)
-                ty_nm = str(it.get("playTyCdNm") or "")
-                is_late = ("심야" in ty_nm) or (mins >= 22 * 60)
-                is_early = (not is_late) and (("조조" in ty_nm) or (360 <= mins < 10 * 60 + 30))
-                tags = []
-                if is_early:
-                    tags.append("조조")
-                if is_late:
-                    tags.append("심야")
+            if r.ok:
+                data = r.json()
+                rows = (data.get("megaMap") or {}).get("movieFormList") or []
+                for idx, it in enumerate(rows):
+                    title = clean_movie_title(it.get("movieNm") or it.get("rpstMovieNm"))
+                    start_time = normalize_time(it.get("playStartTime"))
+                    if not title or not start_time:
+                        continue
+                    end_time = normalize_time(it.get("playEndTime"))
+                    age_rating = normalize_age_rating(it.get("admisClassCdNm") or it.get("watchGradeNm"))
+                    hall = str(it.get("theabExpoNm") or it.get("theabNo") or "일반관").strip()
+                    fmt, is_special = detect_format(
+                        hall,
+                        f"{it.get('playKindNm') or ''} {it.get('playTyCdNm') or ''}",
+                    )
+                    mins = effective_minutes(start_time)
+                    ty_nm = str(it.get("playTyCdNm") or "")
+                    is_late = ("심야" in ty_nm) or (mins >= 22 * 60)
+                    is_early = (not is_late) and (("조조" in ty_nm) or (360 <= mins < 10 * 60 + 30))
+                    tags = []
+                    if is_early:
+                        tags.append("조조")
+                    if is_late:
+                        tags.append("심야")
 
-                showtimes.append({
-                    "id": f"{date_ymd}_{b['id']}_{it.get('playSchdlNo') or idx}_{start_time}",
-                    "date": date_ymd,
-                    "theaterId": b["id"],
-                    "theaterName": b["name"],
-                    "movieId": f"live_mv_{title}",
-                    "movieTitle": title,
-                    "time": start_time,
-                    "hall": hall,
-                    "format": fmt,
-                    "isSpecial": is_special,
-                    "tags": tags,
-                    "cheap": bool(tags),
-                    "seatsLeft": None,
-                    "seatsTotal": None,
-                    "checkedAt": None,
-                })
+                    showtimes.append({
+                        "id": f"{date_ymd}_{b['id']}_{it.get('playSchdlNo') or idx}_{start_time}",
+                        "date": date_ymd,
+                        "theaterId": b["id"],
+                        "theaterName": b["name"],
+                        "movieId": f"live_mv_{title}",
+                        "movieTitle": title,
+                        "time": start_time,
+                        "endTime": end_time or None,
+                        "ageRating": age_rating or None,
+                        "hall": hall,
+                        "format": fmt,
+                        "isSpecial": is_special,
+                        "tags": tags,
+                        "cheap": bool(tags),
+                        "seatsLeft": None,
+                        "seatsTotal": None,
+                        "checkedAt": None,
+                    })
+                    branch_rows_added += 1
         except Exception:
-            continue
-        time.sleep(0.08)
+            pass
+
+        # 2차 폴백: 해외 러너 IP 제한 등으로 공식 응답이 0건일 때 로컬 daiso-mcp 메가박스 모듈 조회
+        if branch_rows_added == 0:
+            try:
+                mb_payload = daiso_query(
+                    "/api/megabox/movies",
+                    {"playDate": ymd_compact, "theaterId": b["brchNo"]},
+                    session,
+                    timeout=20,
+                )
+                mb_data = mb_payload.get("data", mb_payload) if isinstance(mb_payload, dict) else {}
+                flat_shows: list[dict] = []
+                if isinstance(mb_data, dict):
+                    if isinstance(mb_data.get("showtimes"), list):
+                        flat_shows.extend(mb_data["showtimes"])
+                    for th_obj in mb_data.get("theaters") or []:
+                        for mv_obj in th_obj.get("movies") or []:
+                            mv_nm = mv_obj.get("movieName") or ""
+                            for st_obj in mv_obj.get("showtimes") or []:
+                                flat_shows.append({**st_obj, "movieName": st_obj.get("movieName") or mv_nm})
+
+                for idx, st_obj in enumerate(flat_shows):
+                    title = clean_movie_title(st_obj.get("movieName") or st_obj.get("movieNm"))
+                    start_time = normalize_time(st_obj.get("startTime") or st_obj.get("playStartTime"))
+                    if not title or not start_time:
+                        continue
+                    end_time = normalize_time(st_obj.get("endTime") or st_obj.get("playEndTime"))
+                    hall = str(st_obj.get("screenName") or st_obj.get("hallName") or st_obj.get("theabExpoNm") or "일반관").strip()
+                    fmt, is_special = detect_format(hall, str(st_obj.get("playKindNm") or st_obj.get("format") or ""))
+                    mins = effective_minutes(start_time)
+                    is_late = mins >= 22 * 60
+                    is_early = (not is_late) and (360 <= mins < 10 * 60 + 30)
+                    tags = []
+                    if is_early:
+                        tags.append("조조")
+                    if is_late:
+                        tags.append("심야")
+
+                    showtimes.append({
+                        "id": f"{date_ymd}_{b['id']}_{st_obj.get('scheduleId') or idx}_{start_time}",
+                        "date": date_ymd,
+                        "theaterId": b["id"],
+                        "theaterName": b["name"],
+                        "movieId": f"live_mv_{title}",
+                        "movieTitle": title,
+                        "time": start_time,
+                        "endTime": end_time or None,
+                        "ageRating": None,
+                        "hall": hall,
+                        "format": fmt,
+                        "isSpecial": is_special,
+                        "tags": tags,
+                        "cheap": bool(tags),
+                        "seatsLeft": None,
+                        "seatsTotal": None,
+                        "checkedAt": None,
+                    })
+                    branch_rows_added += 1
+            except Exception:
+                pass
+
+        if branch_rows_added > 0:
+            ok_count += 1
+        time.sleep(0.05)
 
     err = None if ok_count > 0 else "메가박스 응답 0건"
     return theaters, showtimes, err
@@ -490,19 +681,22 @@ def fetch_dtryx_for_date(date_ymd: str, session: requests.Session) -> tuple[list
     last_err: str | None = None
     for q_params in queries:
         try:
-            r = session.get(DTRYX_MCP_SEATS_URL, params=q_params, timeout=25)
-            if not r.ok:
-                continue
-            payload = r.json()
-            rows = (
-                payload.get("seats")
-                or payload.get("schedules")
-                or payload.get("timetable")
-                or payload.get("items")
-                or payload.get("data", {}).get("seats")
-                or payload.get("data", {}).get("items")
-                or (payload if isinstance(payload, list) else [])
-            )
+            payload = daiso_query("/api/dtryx/seats", q_params, session, timeout=30)
+            if isinstance(payload, dict):
+                rows = (
+                    payload.get("seats")
+                    or payload.get("schedules")
+                    or payload.get("timetable")
+                    or payload.get("items")
+                    or (payload.get("data") or {}).get("seats")
+                    or (payload.get("data") or {}).get("items")
+                    or []
+                )
+            elif isinstance(payload, list):
+                rows = payload
+            else:
+                rows = []
+
             for idx, it in enumerate(rows):
                 raw_th = str(
                     it.get("cinemaName")
@@ -517,11 +711,13 @@ def fetch_dtryx_for_date(date_ymd: str, session: requests.Session) -> tuple[list
                 start_time = normalize_time(it.get("startTime") or it.get("playStartTime") or it.get("time"))
                 if not title or not start_time:
                     continue
+                end_time = normalize_time(it.get("endTime") or it.get("playEndTime"))
+                age_rating = normalize_age_rating(it.get("rating") or it.get("watchGradeNm"))
 
                 tid = meta["id"]
                 tname = meta["name"]
                 hall = str(it.get("screenName") or it.get("hallName") or it.get("theaterHall") or "1관").strip()
-                dedup_key = f"{date_ymd}_{tid}_{hall}_{start_time}_{title}"
+                dedup_key = f"{date_ymd}_{tid}_{hall}_{start_time}_{norm_title_key(title)}"
                 if dedup_key in seen_show_keys:
                     continue
                 seen_show_keys.add(dedup_key)
@@ -560,6 +756,8 @@ def fetch_dtryx_for_date(date_ymd: str, session: requests.Session) -> tuple[list
                     "movieId": f"live_mv_{title}",
                     "movieTitle": title,
                     "time": start_time,
+                    "endTime": end_time or None,
+                    "ageRating": age_rating or None,
                     "hall": hall,
                     "format": fmt,
                     "isSpecial": is_special,
@@ -576,26 +774,79 @@ def fetch_dtryx_for_date(date_ymd: str, session: requests.Session) -> tuple[list
     return list(theaters_map.values()), showtimes, (None if showtimes else last_err)
 
 
+def dedup_showtimes(items: list[dict]) -> list[dict]:
+    seen: set[str] = set()
+    out: list[dict] = []
+    for s in items:
+        hall_key = re.sub(r"\s+", "", str(s.get("hall") or ""))
+        key = f"{s.get('date')}_{s.get('theaterId')}_{hall_key}_{s.get('time')}_{norm_title_key(s.get('movieTitle'))}"
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(s)
+    return out
+
+
 def main() -> None:
     now_kst = datetime.now(KST)
     days = int(os.environ.get("COLLECT_DAYS", "13"))
     target_dates = [(now_kst + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
 
+    out_path = Path("data/showtimes.json")
+    prev_dates: dict[str, Any] = {}
+    if out_path.exists():
+        try:
+            prev_json = json.loads(out_path.read_text(encoding="utf-8"))
+            if isinstance(prev_json, dict) and isinstance(prev_json.get("dates"), dict):
+                prev_dates = prev_json["dates"]
+        except Exception:
+            prev_dates = {}
+
     session = requests.Session()
     session.headers.update({"User-Agent": BROWSER_UA, "Accept-Language": "ko-KR,ko;q=0.9"})
 
     megabox_branches = resolve_megabox_branches(session, target_dates[0].replace("-", ""))
+    cached_cgv_theaters, _ = resolve_cgv_seoul_theaters(target_dates[0].replace("-", ""), session)
 
     out_dates: dict[str, Any] = {}
     for d in target_dates:
-        cgv_th, cgv_st, cgv_err = fetch_cgv_for_date(d, session)
+        cgv_th, cgv_st, cgv_err = fetch_cgv_for_date(d, session, cached_cgv_theaters)
         mb_th, mb_st, mb_err = fetch_megabox_for_date(d, session, megabox_branches)
         dt_th, dt_st, dt_err = fetch_dtryx_for_date(d, session)
 
-        th_map = {t["id"]: t for t in (cgv_th + mb_th + dt_th)}
+        # 일시적인 네트워크 장애로 특정 브랜드가 0건일 때 기존 유효 데이터를 보존(빈 파일 덮어쓰기 방지)
+        prev_day = prev_dates.get(d) if isinstance(prev_dates.get(d), dict) else None
+        if prev_day and isinstance(prev_day.get("showtimes"), list):
+            prev_shows = prev_day["showtimes"]
+            prev_ths = prev_day.get("theaters") or []
+            if not cgv_st:
+                kept_cgv = [s for s in prev_shows if "CGV" in str(s.get("theaterName") or "")]
+                if kept_cgv:
+                    cgv_st = kept_cgv
+                    cgv_th = cgv_th or [t for t in prev_ths if t.get("brand") == "CGV"]
+            if not mb_st:
+                kept_mb = [s for s in prev_shows if "메가박스" in str(s.get("theaterName") or "")]
+                if kept_mb:
+                    mb_st = kept_mb
+                    mb_th = mb_th or [t for t in prev_ths if t.get("brand") == "메가박스"]
+            if not dt_st:
+                kept_dt = [
+                    s
+                    for s in prev_shows
+                    if "CGV" not in str(s.get("theaterName") or "")
+                    and "메가박스" not in str(s.get("theaterName") or "")
+                    and "롯데시네마" not in str(s.get("theaterName") or "")
+                ]
+                if kept_dt:
+                    dt_st = kept_dt
+                    dt_th = dt_th or [t for t in prev_ths if t.get("brand") in ("씨네Q", "독립·기타")]
+
+        th_map = {t["id"]: t for t in (cgv_th + mb_th + dt_th) if t and t.get("id")}
+        merged_shows = dedup_showtimes(cgv_st + mb_st + dt_st)
+
         out_dates[d] = {
             "theaters": list(th_map.values()),
-            "showtimes": cgv_st + mb_st + dt_st,
+            "showtimes": merged_shows,
             "diagnostics": {
                 "cgvCount": len(cgv_st),
                 "cgvError": cgv_err,
@@ -611,7 +862,6 @@ def main() -> None:
             f"Indep/CineQ={len(dt_st)} (err={dt_err})"
         )
 
-    out_path = Path("data/showtimes.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "updatedAt": now_kst.strftime("%Y-%m-%d %H:%M KST"),
