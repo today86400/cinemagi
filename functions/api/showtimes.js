@@ -130,6 +130,44 @@ function normalizeTime(raw) {
   return '';
 }
 
+function normalizeAgeRating(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (s.includes('전체') || s === 'ALL') return '전체';
+  if (s.includes('청소년') || s.includes('청불') || s.includes('18') || s.includes('19')) return '청불';
+  if (s.includes('15')) return '15세';
+  if (s.includes('12')) return '12세';
+  return '';
+}
+
+function normTitleKey(t) {
+  let s = String(t || '').trim();
+  if (s.includes(';')) {
+    const parts = s.split(';');
+    s = parts[parts.length - 1].trim();
+  }
+  s = s
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/(?:^|[\s._·-])(4dx|imax|screenx|dolby|atmos|mx4d|laser|2d|3d|4k)(?=$|[\s._·-])/gi, ' ')
+    .replace(/(4dx|imax|screenx|dolby|atmos|mx4d|2d|3d|4k)$/gi, '')
+    .replace(/(더빙판|자막판|더빙|자막|감독판|확장판|리마스터링|디지털)$/g, '')
+    .replace(/[^가-힣a-zA-Z0-9]/g, '')
+    .toLowerCase();
+  return s;
+}
+
+function extractEventTagsFromRawTitle(raw) {
+  const s = String(raw || '');
+  const out = [];
+  if (/무대인사/i.test(s)) out.push('무대인사');
+  if (/\bGV\b|관객과의\s*대화|시네마\s*토크/i.test(s)) out.push('GV');
+  if (/라이브\s*뷰잉|LIVE\s*VIEWING/i.test(s)) out.push('라이브뷰잉');
+  if (/시사회/i.test(s)) out.push('시사회');
+  return out;
+}
+
 function cleanMovieTitle(raw) {
   let t = String(raw || '').trim();
   if (t.includes(';')) {
@@ -202,6 +240,28 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
     memberOnNo: '0'
   });
 
+  // 실제 관람 등급·상영 시간(분)·개봉일 메타데이터 추출
+  const movieMetaByNorm = new Map();
+  const rawMovies = pageData?.Movies?.Movies?.Items || [];
+  rawMovies.forEach((mv) => {
+    const title = cleanMovieTitle(mv.MovieNameKR);
+    const nk = normTitleKey(title);
+    if (!nk) return;
+    const ageRating = normalizeAgeRating(mv.ViewGradeNameKR || mv.ViewGradeCode);
+    const runtime = Number(mv.PlayTime);
+    const rawRel = String(mv.ReleaseDate || '').trim();
+    const releaseDate = /^\d{8}$/.test(rawRel)
+      ? `${rawRel.slice(0, 4)}-${rawRel.slice(4, 6)}-${rawRel.slice(6, 8)}`
+      : /^\d{4}-\d{2}-\d{2}/.test(rawRel)
+      ? rawRel.slice(0, 10)
+      : '';
+    movieMetaByNorm.set(nk, {
+      ageRating: ageRating || '',
+      runtime: Number.isFinite(runtime) && runtime > 20 ? runtime : null,
+      releaseDate
+    });
+  });
+
   const allCinemas = pageData?.Cinemas?.Cinemas?.Items || [];
   const seoulCinemas = allCinemas
     .filter((c) => String(c.DetailDivisionCode) === '0001' && String(c.DivisionCode) === '1')
@@ -252,6 +312,11 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
             const title = cleanMovieTitle(it.MovieNameKR);
             const startTime = normalizeTime(it.StartTime);
             if (!title || !startTime) return null;
+            const endTime = normalizeTime(it.EndTime);
+            const ageRating =
+              normalizeAgeRating(it.ViewGradeNameKR || it.ViewGradeCode) ||
+              movieMetaByNorm.get(normTitleKey(title))?.ageRating ||
+              '';
 
             const screenNm = String(it.ScreenNameKR || '일반관').trim();
             const { format, isSpecial } = detectFormat(
@@ -265,6 +330,9 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
             const tags = [];
             if (isEarly) tags.push('조조');
             if (isLate) tags.push('심야');
+            extractEventTagsFromRawTitle(it.MovieNameKR).forEach((tg) => {
+              if (!tags.includes(tg)) tags.push(tg);
+            });
 
             const seatsTotal = Number(it.TotalSeatCount);
             const seatsLeft = Number(it.BookingSeatCount);
@@ -277,6 +345,8 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
               movieId: `live_mv_${title}`,
               movieTitle: title,
               time: startTime,
+              endTime: endTime || null,
+              ageRating: ageRating || null,
               hall: screenNm,
               format,
               isSpecial,
@@ -295,7 +365,7 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
   );
 
   results.forEach((arr) => showtimes.push(...arr));
-  return { theaters, showtimes };
+  return { theaters, showtimes, movieMetaByNorm };
 }
 
 async function fetchMegaboxSeoulShowtimes(dateYmd) {
@@ -315,6 +385,8 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        Accept: 'application/json, text/javascript, */*; q=0.01',
+        'X-Requested-With': 'XMLHttpRequest',
         'User-Agent': BROWSER_UA,
         Referer: 'https://www.megabox.co.kr/theater/time',
         Origin: 'https://www.megabox.co.kr'
@@ -370,6 +442,8 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
           method: 'POST',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            Accept: 'application/json, text/javascript, */*; q=0.01',
+            'X-Requested-With': 'XMLHttpRequest',
             'User-Agent': BROWSER_UA,
             Referer: `https://www.megabox.co.kr/theater/time?brchNo=${b.brchNo}`,
             Origin: 'https://www.megabox.co.kr'
@@ -385,6 +459,8 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
             const title = cleanMovieTitle(r.movieNm || r.rpstMovieNm);
             const startTime = normalizeTime(r.playStartTime);
             if (!title || !startTime) return null;
+            const endTime = normalizeTime(r.playEndTime);
+            const ageRating = normalizeAgeRating(r.admisClassCdNm || r.watchGradeNm);
 
             const screenNm = String(r.theabExpoNm || '일반관').trim();
             const { format, isSpecial } = detectFormat(screenNm, r.playKindNm || '');
@@ -395,6 +471,9 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
             const tags = [];
             if (isEarly) tags.push('조조');
             if (isLate) tags.push('심야');
+            extractEventTagsFromRawTitle(r.movieNm || r.rpstMovieNm).forEach((tg) => {
+              if (!tags.includes(tg)) tags.push(tg);
+            });
 
             // 잔여 좌석은 롯데시네마 전용 정책에 따라 타 브랜드는 null 유지
             return {
@@ -405,6 +484,8 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
               movieId: `live_mv_${title}`,
               movieTitle: title,
               time: startTime,
+              endTime: endTime || null,
+              ageRating: ageRating || null,
               hall: screenNm,
               format,
               isSpecial,
@@ -426,26 +507,76 @@ async function fetchMegaboxSeoulShowtimes(dateYmd) {
   return { theaters, showtimes };
 }
 
-function buildMoviesListFromShowtimes(showtimes, dateParam) {
+function dedupShowtimes(list) {
+  const byKey = new Map();
+  list.forEach((s) => {
+    if (!s) return;
+    const hallKey = String(s.hall || '').replace(/\s+/g, '');
+    const key = `${s.date}_${s.theaterId}_${hallKey}_${s.time}_${normTitleKey(s.movieTitle)}`;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, s);
+      return;
+    }
+    if (prev.seatsLeft === null && s.seatsLeft !== null) {
+      byKey.set(key, s);
+    } else if (!prev.endTime && s.endTime) {
+      byKey.set(key, { ...prev, endTime: s.endTime });
+    }
+  });
+  return Array.from(byKey.values());
+}
+
+function inferRuntimeFromShowtime(startHHMM, endHHMM) {
+  if (!startHHMM || !endHHMM) return null;
+  const startEff = effectiveMinutes(startHHMM);
+  const [eh, em] = String(endHHMM).split(':').map(Number);
+  if (!Number.isFinite(eh) || !Number.isFinite(em)) return null;
+  let endMins = eh * 60 + em;
+  if (endMins < startEff) endMins += 1440;
+  const diff = endMins - startEff;
+  // 예고편 약 10분 제외 보정
+  if (diff >= 50 && diff <= 300) return Math.max(45, diff - 10);
+  return null;
+}
+
+function buildMoviesListFromShowtimes(showtimes, dateParam, lotteMovieMetaByNorm) {
   const movieMap = new Map();
   showtimes.forEach((s) => {
     if (!s.movieTitle) return;
+    const nk = normTitleKey(s.movieTitle);
+    const lotteMeta = nk && lotteMovieMetaByNorm ? lotteMovieMetaByNorm.get(nk) : null;
+    const realAge = s.ageRating || lotteMeta?.ageRating || '';
+    const realRuntime = lotteMeta?.runtime || inferRuntimeFromShowtime(s.time, s.endTime);
+
     if (!movieMap.has(s.movieId)) {
       movieMap.set(s.movieId, {
         id: s.movieId,
         title: s.movieTitle,
         status: 'now',
-        releaseDate: dateParam,
+        releaseDate: lotteMeta?.releaseDate || dateParam,
         genres: ['상영작'],
         director: '',
         cast: '',
-        runtime: 115,
-        ageRating: '12세',
+        runtime: realRuntime || 115,
+        _realRuntime: Boolean(realRuntime),
+        ageRating: realAge || '12세',
+        _realRating: Boolean(realAge),
         bookingRate: 0,
         score: 0,
         formats: new Set(['2D']),
         tagline: ''
       });
+    } else {
+      const cur = movieMap.get(s.movieId);
+      if (!cur._realRating && realAge) {
+        cur.ageRating = realAge;
+        cur._realRating = true;
+      }
+      if (!cur._realRuntime && realRuntime) {
+        cur.runtime = realRuntime;
+        cur._realRuntime = true;
+      }
     }
     if (s.format) {
       movieMap.get(s.movieId).formats.add(s.format);
@@ -512,18 +643,24 @@ export async function onRequestGet(context) {
       }
     }
 
-    // 2) 정적 파일(/data/showtimes.json) 조회
+    // 2) 정적 파일(/data/showtimes.json) 안전 조회 (SPA HTML 폴백 방어 포함)
     if (!env.ASSETS) return null;
-    const assetResp = await env.ASSETS.fetch(new URL('/data/showtimes.json', request.url));
-    if (!assetResp.ok) return null;
-    const json = await assetResp.json();
-    const day = json?.dates?.[dateParam];
-    if (!day || !Array.isArray(day.showtimes)) return null;
-    return {
-      updatedAt: json.updatedAt || '',
-      theaters: day.theaters || [],
-      showtimes: day.showtimes || []
-    };
+    try {
+      const assetResp = await env.ASSETS.fetch(new URL('/data/showtimes.json', request.url));
+      if (!assetResp.ok) return null;
+      const ctype = (assetResp.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('text/html')) return null;
+      const json = await assetResp.json();
+      const day = json?.dates?.[dateParam];
+      if (!day || !Array.isArray(day.showtimes)) return null;
+      return {
+        updatedAt: json.updatedAt || '',
+        theaters: day.theaters || [],
+        showtimes: day.showtimes || []
+      };
+    } catch {
+      return null;
+    }
   }
 
   const [lotteRes, staticRes] = await Promise.allSettled([
@@ -532,13 +669,15 @@ export async function onRequestGet(context) {
   ]);
 
   const theaterMap = new Map();
-  const showtimes = [];
+  let rawMergedShowtimes = [];
+  let lotteMovieMetaByNorm = null;
 
   if (lotteRes.status === 'fulfilled') {
     diagnostics.lotte.ok = true;
     diagnostics.lotte.showtimes = lotteRes.value.showtimes.length;
+    lotteMovieMetaByNorm = lotteRes.value.movieMetaByNorm;
     lotteRes.value.theaters.forEach((t) => theaterMap.set(t.id, t));
-    showtimes.push(...lotteRes.value.showtimes);
+    rawMergedShowtimes.push(...lotteRes.value.showtimes);
   } else {
     diagnostics.lotte.error = String(lotteRes.reason?.message || lotteRes.reason || '조회 실패');
   }
@@ -546,11 +685,12 @@ export async function onRequestGet(context) {
   let hasMegaboxInStatic = false;
   if (staticRes.status === 'fulfilled' && staticRes.value && staticRes.value.showtimes.length > 0) {
     const sf = staticRes.value;
-    // 정적 피드에 혹시 롯데시네마가 섞여 있더라도 실시간 롯데 데이터를 우선 사용
     const nonLotteShows = sf.showtimes
       .filter((s) => !String(s.theaterName || '').includes('롯데시네마'))
       .map((s) => ({
         ...s,
+        endTime: normalizeTime(s.endTime) || null,
+        ageRating: normalizeAgeRating(s.ageRating) || null,
         seatsLeft: null,
         seatsTotal: null,
         checkedAt: null
@@ -568,7 +708,7 @@ export async function onRequestGet(context) {
         theaterMap.set(t.id, t);
       }
     });
-    showtimes.push(...nonLotteShows);
+    rawMergedShowtimes.push(...nonLotteShows);
   } else if (staticRes.status === 'rejected') {
     diagnostics.staticFeed.error = String(staticRes.reason?.message || staticRes.reason || '읽기 실패');
   }
@@ -579,12 +719,13 @@ export async function onRequestGet(context) {
       diagnostics.megaboxLiveFallback.ok = true;
       diagnostics.megaboxLiveFallback.showtimes = megaVal.showtimes.length;
       megaVal.theaters.forEach((t) => theaterMap.set(t.id, t));
-      showtimes.push(...megaVal.showtimes);
+      rawMergedShowtimes.push(...megaVal.showtimes);
     } catch (err) {
       diagnostics.megaboxLiveFallback.error = String(err?.message || err || '조회 실패');
     }
   }
 
+  const showtimes = dedupShowtimes(rawMergedShowtimes);
   const theaters = Array.from(theaterMap.values());
 
   if (
@@ -612,7 +753,7 @@ export async function onRequestGet(context) {
     source: diagnostics.staticFeed.ok ? 'LOTTE_LIVE+STATIC_FEED' : 'LOTTE+MEGABOX_LIVE',
     diagnostics,
     theaters,
-    movies: buildMoviesListFromShowtimes(showtimes, dateParam),
+    movies: buildMoviesListFromShowtimes(showtimes, dateParam, lotteMovieMetaByNorm),
     showtimes
   };
 
