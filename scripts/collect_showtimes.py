@@ -2883,17 +2883,21 @@ def main() -> int:
 
         open_theaters = sorted({s["theaterId"] for s in deduped})
         movies_matrix: dict[str, dict[str, int]] = {}
+        specials_matrix: dict[str, dict[str, int]] = {}
         for s in deduped:
             nk = norm_title_key(s["movieTitle"])
-            if not nk:
-                continue
-            th_map = movies_matrix.setdefault(nk, {})
-            th_map[s["theaterId"]] = th_map.get(s["theaterId"], 0) + 1
+            if nk:
+                th_map = movies_matrix.setdefault(nk, {})
+                th_map[s["theaterId"]] = th_map.get(s["theaterId"], 0) + 1
+            if s.get("isSpecial") and s.get("format"):
+                sp_map = specials_matrix.setdefault(str(s["format"]), {})
+                sp_map[s["theaterId"]] = sp_map.get(s["theaterId"], 0) + 1
 
         avail_dates[date_ymd] = {
             "scanned": [t["id"] for t in kobis_targets],
             "open": open_theaters,
             "movies": movies_matrix,
+            "specials": specials_matrix,
         }
 
         (DAYS_DIR / f"{date_ymd}_seoul.json").write_text(

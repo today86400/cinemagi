@@ -2,7 +2,7 @@
 <html lang="ko" class="dark" data-theme="dark" data-accent="crimson" data-scale="normal">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>무비막이 — 영화 통합 시간표</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous"></script>
@@ -141,9 +141,35 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .poster-aspect { aspect-ratio: 2 / 2.85; }
+
+    /* 라이트/다크 겸용 고대비 상태 배지 및 구분선 */
+    .divide-subtle > :not([hidden]) ~ :not([hidden]) {
+      border-top: 1px solid var(--border-subtle);
+    }
+    .badge-early { background-color: rgba(244, 63, 94, 0.18); color: #fda4af; }
+    .badge-night { background-color: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+    .badge-event { background-color: rgba(245, 158, 11, 0.20); color: #fcd34d; }
+    .seat-avail-text { color: #34d399; }
+    html[data-theme="light"] .badge-early { background-color: rgba(225, 29, 72, 0.12); color: #be123c; }
+    html[data-theme="light"] .badge-night { background-color: rgba(79, 70, 229, 0.12); color: #3730a3; }
+    html[data-theme="light"] .badge-event { background-color: rgba(217, 119, 6, 0.14); color: #b45309; }
+    html[data-theme="light"] .seat-avail-text { color: #047857; }
+
+    /* iOS Safari 아이폰 하단 홈 바(Safe Area) 여백 및 입력창 터치 자동 줌인 방지 */
+    .safe-bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-body-pad {
+      padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+    @supports (-webkit-touch-callout: none) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+    }
   </style>
 </head>
-<body class="min-h-screen pb-20">
+<body class="min-h-screen safe-body-pad">
   <!-- 상단 고정 헤더 -->
   <header class="glass-header sticky top-0 z-30">
     <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
@@ -289,7 +315,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div id="scheduleQuickTimeBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
             <div class="flex items-center gap-1.5 ml-auto">
-              <input type="text" id="schedTheaterKeywordInput" placeholder="극장·구 검색" class="surface-elevated rounded-xl px-2.5 py-1.5 text-xs text-main placeholder-slate-500 w-32 sm:w-40 focus:outline-none" />
+              <input type="text" id="schedTheaterKeywordInput" placeholder="극장·구·시 검색" class="surface-elevated rounded-xl px-2.5 py-1.5 text-xs text-main placeholder-slate-500 w-32 sm:w-40 focus:outline-none" />
               <button type="button" id="toggleAdvSchedFilterBtn" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-sub hover:text-main">상세필터 ▾</button>
             </div>
           </div>
@@ -297,7 +323,7 @@
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="scheduleRegionBar"></div>
             <button type="button" id="openDistrictSchedBtn" class="px-2.5 py-1.5 rounded-xl surface-elevated hover:border-strong text-xs font-bold text-main flex items-center gap-1 shrink-0 transition">
-              <span id="schedDistrictBtnLabel">구 선택</span>
+              <span id="schedDistrictBtnLabel">구·시 선택</span>
             </button>
           </div>
         </div>
@@ -364,7 +390,7 @@
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="specialRegionBar"></div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button type="button" id="openDistrictSpecBtn" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-bold text-main transition">
-            <span id="specDistrictBtnLabel">구 선택</span>
+            <span id="specDistrictBtnLabel">구·시 선택</span>
           </button>
           <button type="button" id="saveSpecialCondBtn" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-main flex items-center gap-1 transition">
             <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
@@ -494,7 +520,7 @@
   </main>
 
   <!-- 하단 5탭 내비게이션 -->
-  <nav class="glass-nav fixed bottom-0 inset-x-0 z-30">
+  <nav class="glass-nav safe-bottom-nav fixed bottom-0 inset-x-0 z-30">
     <div class="max-w-4xl mx-auto px-2 h-16 grid grid-cols-5 gap-1" id="bottomNavBar">
       <button type="button" data-main-tab="movies" class="flex flex-col items-center justify-center gap-1 rounded-xl transition">
         <i data-lucide="film" class="w-4 h-4 sm:w-5 sm:h-5"></i>
@@ -511,12 +537,12 @@
       <button type="button" data-main-tab="together" class="relative flex flex-col items-center justify-center gap-1 rounded-xl transition">
         <i data-lucide="users" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         <span class="text-[10px] sm:text-[11px] font-bold">같이 보기</span>
-        <span id="navTogetherBadge" class="hidden absolute top-1.5 right-1/5 min-w-[16px] h-4 px-1 rounded-full accent-bg text-[10px] font-extrabold items-center justify-center">0</span>
+        <span id="navTogetherBadge" class="hidden absolute top-1.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full accent-bg text-[10px] font-extrabold items-center justify-center">0</span>
       </button>
       <button type="button" data-main-tab="my" class="relative flex flex-col items-center justify-center gap-1 rounded-xl transition">
         <i data-lucide="heart" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         <span class="text-[10px] sm:text-[11px] font-bold">내 영화</span>
-        <span id="navMyBadge" class="hidden absolute top-1.5 right-1/5 min-w-[16px] h-4 px-1 rounded-full accent-bg text-[10px] font-extrabold items-center justify-center">0</span>
+        <span id="navMyBadge" class="hidden absolute top-1.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full accent-bg text-[10px] font-extrabold items-center justify-center">0</span>
       </button>
     </div>
   </nav>
@@ -896,6 +922,19 @@
       return getStoredClubToken() === EXPECTED_CLUB_TOKEN_HASH;
     }
 
+    let _currentOpenModalId = null;
+    let _returnParentModalId = null;
+    let _modalHistoryActive = false;
+    let _suppressNextPopstate = false;
+
+    function syncBodyScrollLock() {
+      const gateEl = document.getElementById('clubGateOverlay');
+      const gateVisible = gateEl ? !gateEl.classList.contains('hidden') : !isClubUnlocked();
+      const shouldLock = Boolean(_currentOpenModalId) || gateVisible;
+      document.body.style.overflow = '';
+      document.body.classList.toggle('overflow-hidden', shouldLock);
+    }
+
     const ANON_VOTER_STORAGE_KEY = 'cinemagi_anon_voter_v1';
     function getOrCreateAnonSecret() {
       try {
@@ -971,7 +1010,7 @@
           const gate = document.getElementById('clubGateOverlay');
           if (gate) {
             gate.classList.remove('hidden');
-            document.body.classList.add('overflow-hidden');
+            syncBodyScrollLock();
           }
         }
         return resp;
@@ -5244,6 +5283,10 @@
 
       // 신규 유저는 별표·찜·최근검색 모두 빈 배열([])에서 시작!
       likedMovies: Array.isArray(saved?.likedMovies) ? saved.likedMovies : [],
+      likedMovieSnapshots:
+        saved?.likedMovieSnapshots && typeof saved.likedMovieSnapshots === 'object'
+          ? saved.likedMovieSnapshots
+          : {},
       watchedMovies: Array.isArray(saved?.watchedMovies) ? saved.watchedMovies : [],
       likedShowtimes: Array.isArray(saved?.likedShowtimes) ? saved.likedShowtimes : [],
       likedShowtimeSnapshots:
@@ -5274,6 +5317,7 @@
           schedDistricts: state.schedDistricts,
           specDistricts: state.specDistricts,
           likedMovies: state.likedMovies,
+          likedMovieSnapshots: state.likedMovieSnapshots,
           watchedMovies: state.watchedMovies,
           likedShowtimes: state.likedShowtimes,
           likedShowtimeSnapshots: state.likedShowtimeSnapshots,
@@ -5303,9 +5347,16 @@
     };
     const LIVE_API_STATE = {
       loadingDates: new Set(),
+      chunkProgressByDate: new Map(), // dateYmd -> { loaded, total }
       errorsByDate: new Map(),
       lastSyncedAt: ''
     };
+
+    function formatStreamingProgressSuffix(dateCode) {
+      const p = LIVE_API_STATE.chunkProgressByDate.get(dateCode);
+      if (!p || p.loaded >= p.total) return '';
+      return ` · 추가 로드 ${p.loaded}/${p.total}곳`;
+    }
 
     // 대괄호 [무대인사]/[더빙]/[자막], 꺾쇠 <...>, 소괄호 (...), 포맷 꼬리표 제거 후 정규화
     function normTitleKey(t) {
@@ -5503,13 +5554,18 @@
 
     function recordTheaterDateIntoLocalScan(dateCode, tid, showsForTheater) {
       const mCounts = new Map();
+      const spCounts = new Map();
       (showsForTheater || []).forEach((s) => {
         const nk = normTitleKey(s.movieTitle);
         if (nk) mCounts.set(nk, (mCounts.get(nk) || 0) + 1);
+        if (s.isSpecial && s.format) {
+          spCounts.set(s.format, (spCounts.get(s.format) || 0) + 1);
+        }
       });
       SCANNED_THEATER_DATES.set(`${dateCode}_${tid}`, {
         open: (showsForTheater || []).length > 0,
-        movieCounts: mCounts
+        movieCounts: mCounts,
+        specialCounts: spCounts
       });
     }
 
@@ -5529,10 +5585,15 @@
             Object.entries(obj.movies || {}).forEach(([nk, thCounts]) => {
               mvMap.set(nk, new Map(Object.entries(thCounts || {}).map(([tid, c]) => [tid, Number(c) || 0])));
             });
+            const spMap = new Map();
+            Object.entries(obj.specials || {}).forEach(([fmt, thCounts]) => {
+              spMap.set(fmt, new Map(Object.entries(thCounts || {}).map(([tid, c]) => [tid, Number(c) || 0])));
+            });
             parsedDates[dt] = {
               scanned: new Set(Array.isArray(obj.scanned) ? obj.scanned : Object.keys(obj.open || {})),
               open: new Set(Array.isArray(obj.open) ? obj.open : []),
-              movies: mvMap
+              movies: mvMap,
+              specials: spMap
             };
           });
           AVAILABILITY_INDEX.dates = parsedDates;
@@ -5552,13 +5613,83 @@
     function getTargetTheatersForSchedule() {
       const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
       return THEATERS.filter((th) => {
-        if (!matchTheaterZoneOrRegion(th, state.schedRegion)) return false;
-        if (state.schedDistricts.length > 0 && !state.schedDistricts.includes(th.district)) return false;
+        if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return false;
         if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
         if (state.schedTheater !== 'all' && th.id !== state.schedTheater) return false;
         if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return false;
         return true;
       });
+    }
+
+    function getTargetTheatersForSpecial() {
+      const isAllFmt = state.specFormats.length === 0 || state.specFormats.includes('all');
+      return THEATERS.filter((th) => {
+        if (!matchTheaterZoneOrRegion(th, state.specRegion, state.specDistricts)) return false;
+        if (!isAllFmt && Array.isArray(th.specials) && th.specials.length > 0) {
+          if (!state.specFormats.some((f) => th.specials.includes(f))) return false;
+        }
+        return true;
+      });
+    }
+
+    function evaluateDateSpecialAvailability(dateCode, selectedFormats, targetTheaters) {
+      if (!Array.isArray(targetTheaters) || targetTheaters.length === 0) {
+        return { status: 'none', showCount: 0 };
+      }
+      const isAllFmt = !Array.isArray(selectedFormats) || selectedFormats.length === 0 || selectedFormats.includes('all');
+      const cachedDay = SHOWTIME_DATE_CACHE.get(dateCode);
+      const coveredSet = COVERED_THEATERS_BY_DATE.get(dateCode);
+      const idxDay = AVAILABILITY_INDEX.dates[dateCode] || null;
+
+      let showCount = 0;
+      let trackableCount = 0;
+      let knownTrackableCount = 0;
+      let anyTheaterOpen = false;
+      let anyScanning = false;
+
+      for (const th of targetTheaters) {
+        const tid = th.id;
+        const isTrackable = Boolean(th.theaCd);
+        if (isTrackable) trackableCount++;
+        if (PENDING_SCAN_PAIRS.has(`${dateCode}:${tid}`)) anyScanning = true;
+
+        const localScan = SCANNED_THEATER_DATES.get(`${dateCode}_${tid}`);
+        const isCoveredInFullCache = Boolean(cachedDay && coveredSet && coveredSet.has(tid));
+
+        if (isCoveredInFullCache) {
+          if (isTrackable) knownTrackableCount++;
+          for (const s of cachedDay) {
+            if (s.theaterId !== tid) continue;
+            anyTheaterOpen = true;
+            if (s.isSpecial && (isAllFmt || selectedFormats.includes(s.format))) {
+              showCount++;
+            }
+          }
+        } else if (localScan) {
+          if (isTrackable) knownTrackableCount++;
+          if (localScan.open) anyTheaterOpen = true;
+          if (localScan.specialCounts) {
+            localScan.specialCounts.forEach((cnt, fmt) => {
+              if (isAllFmt || selectedFormats.includes(fmt)) showCount += cnt;
+            });
+          }
+        } else if (idxDay && idxDay.specials && (idxDay.scanned.size === 0 || idxDay.scanned.has(tid))) {
+          if (isTrackable) knownTrackableCount++;
+          if (idxDay.open.has(tid)) anyTheaterOpen = true;
+          idxDay.specials.forEach((thMap, fmt) => {
+            if (isAllFmt || selectedFormats.includes(fmt)) {
+              showCount += thMap.get(tid) || 0;
+            }
+          });
+        }
+      }
+
+      if (showCount > 0) return { status: 'available', showCount };
+      if (trackableCount > 0 && knownTrackableCount >= trackableCount) {
+        return anyTheaterOpen ? { status: 'none', showCount: 0 } : { status: 'unopened', showCount: 0 };
+      }
+      if (anyScanning) return { status: 'scanning', showCount: 0 };
+      return { status: 'unknown', showCount: 0 };
     }
 
     /**
@@ -6193,6 +6324,10 @@
             const chunkCtrl = new AbortController();
             INFLIGHT_DATE_CHUNKS.set(dateCode, chunkCtrl);
 
+            let loadedChunkTheaters = 0;
+            const totalChunkTheaters = remainingKobis.length;
+            LIVE_API_STATE.chunkProgressByDate.set(dateCode, { loaded: 0, total: totalChunkTheaters });
+
             const chunks = [];
             for (let i = 0; i < remainingKobis.length; ) {
               const step = i < 8 ? 4 : 12;
@@ -6212,6 +6347,8 @@
                   );
                   const cd = await cr.json().catch(() => null);
                   if (chunkCtrl.signal.aborted) return;
+                  loadedChunkTheaters += group.length;
+                  LIVE_API_STATE.chunkProgressByDate.set(dateCode, { loaded: Math.min(loadedChunkTheaters, totalChunkTheaters), total: totalChunkTheaters });
                   if (cr.ok && cd && cd.ok) {
                     (cd.coveredTheaterIds || []).forEach((id) => covSet.add(id));
                     const chunkShows = Array.isArray(cd.showtimes) ? cd.showtimes : [];
@@ -6243,6 +6380,7 @@
             };
 
             await Promise.all([runChunkWorker(), runChunkWorker()]);
+            LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
             if (INFLIGHT_DATE_CHUNKS.get(dateCode) === chunkCtrl) {
               INFLIGHT_DATE_CHUNKS.delete(dateCode);
             }
@@ -6256,6 +6394,7 @@
       } catch (err) {
         LIVE_API_STATE.errorsByDate.set(dateCode, String(err?.message || '연결 실패'));
       } finally {
+        LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
         LIVE_API_STATE.loadingDates.delete(dateCode);
         updateClockAndHeaderBadges();
         renderAll();
@@ -6587,8 +6726,50 @@
       };
     }
 
+    function buildMovieSnapshot(m) {
+      if (!m || !m.id) return null;
+      return {
+        id: m.id,
+        tmdbId: m.tmdbId || null,
+        title: m.title || '영화',
+        originalTitle: m.originalTitle || '',
+        status: m.status || 'archive',
+        releaseDate: m.releaseDate || '',
+        genres: Array.isArray(m.genres) ? [...m.genres] : ['영화'],
+        director: m.director || '',
+        cast: m.cast || '',
+        runtime: m.runtime || 115,
+        ageRating: m.ageRating || '12세',
+        bookingRate: 0,
+        score: m.score || 0,
+        isRerelease: Boolean(m.isRerelease),
+        isPresale: false,
+        awards: Array.isArray(m.awards) ? [...m.awards] : [],
+        formats: Array.isArray(m.formats) ? [...m.formats] : ['2D'],
+        posterUrl: m.posterUrl || '',
+        tagline: m.tagline || ''
+      };
+    }
+
     function getMovie(id) {
       return MOVIES.find((m) => m.id === id);
+    }
+
+    function getMovieOrSnapshot(id, entryFallback = null) {
+      const live = getMovie(id);
+      if (live) return live;
+      if (id && state.likedMovieSnapshots && state.likedMovieSnapshots[id]) {
+        return state.likedMovieSnapshots[id];
+      }
+      const wHit = id ? state.watchedMovies.find((w) => w.id === id && (w.snapshot || w.title)) : null;
+      if (wHit) {
+        if (wHit.snapshot) return wHit.snapshot;
+        return buildMovieSnapshot({ id: wHit.id, title: wHit.title, posterUrl: wHit.posterUrl, genres: wHit.genres, score: wHit.score });
+      }
+      if (entryFallback && (entryFallback.snapshot || entryFallback.title)) {
+        return entryFallback.snapshot || buildMovieSnapshot(entryFallback);
+      }
+      return null;
     }
 
     function getTheater(id) {
@@ -6631,6 +6812,35 @@
 
     function calcEndTime(startHHMM, runtimeMin, realEndHHMM) {
       return formatMinutesToHHMM(calcEndMinutes(startHHMM, runtimeMin, realEndHHMM));
+    }
+
+    function getCurrentKstEpochMinutes() {
+      const kst = getKstNow();
+      return Math.floor(
+        Date.UTC(kst.getFullYear(), kst.getMonth(), kst.getDate(), kst.getHours(), kst.getMinutes(), 0) / 60000
+      );
+    }
+
+    function isShowtimeExpired(s) {
+      if (!s || !s.date) return false;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s.date));
+      if (!m) return false;
+      const dayStartMin = Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0) / 60000);
+      const mv = getMovie(s.movieId);
+      const endEffMin = calcEndMinutes(s.time || '00:00', mv?.runtime, s.endTime);
+      return dayStartMin + endEffMin <= getCurrentKstEpochMinutes();
+    }
+
+    function findWatchedEntryForMovie(movieOrId) {
+      if (!movieOrId) return null;
+      const mv = typeof movieOrId === 'string' ? getMovieOrSnapshot(movieOrId) : movieOrId;
+      const targetId = typeof movieOrId === 'string' ? movieOrId : mv?.id;
+      const targetNorm = mv?.title ? normTitleKey(mv.title) : '';
+      return (
+        state.watchedMovies.find(
+          (w) => (targetId && w.id === targetId) || (targetNorm && w.title && normTitleKey(w.title) === targetNorm)
+        ) || null
+      );
     }
 
     function calcDday(releaseDateStr) {
@@ -6943,7 +7153,7 @@
 
     function renderMovieCard(m, rankOrBadge) {
       const isLiked = state.likedMovies.includes(m.id);
-      const watchedObj = state.watchedMovies.find((w) => w.id === m.id);
+      const watchedObj = findWatchedEntryForMovie(m);
       const spFormats = (m.formats || [])
         .filter((f) => f !== '2D')
         .slice(0, 2)
@@ -6958,8 +7168,24 @@
           : b
         );
       const ageLabel = String(m.ageRating || '15').replace('세', '');
+      const hasMyReg = state.myRegion.districts.length > 0;
       const bestDate = findBestScreeningDateForMovie(m.id, DATES[0]?.code || '');
-      const cov = summarizeCrossBrandCoverage(peekShowtimesForDate(bestDate).filter((s) => s.movieId === m.id));
+      const allDateShowsForMv = peekShowtimesForDate(bestDate).filter((s) => s.movieId === m.id);
+      const myRegShowsForMv = hasMyReg
+        ? allDateShowsForMv.filter((s) => {
+            const th = getTheater(s.theaterId);
+            return th && state.myRegion.districts.includes(th.district);
+          })
+        : allDateShowsForMv;
+      const cov = summarizeCrossBrandCoverage(myRegShowsForMv);
+      const fallbackMetroCov = hasMyReg && cov.theaterCount === 0 ? summarizeCrossBrandCoverage(allDateShowsForMv) : cov;
+      const displayTheaterCount = cov.theaterCount > 0 ? cov.theaterCount : fallbackMetroCov.theaterCount;
+      const theaterCountLabel =
+        hasMyReg && cov.theaterCount > 0
+          ? `내 지역 ${cov.theaterCount}곳 시간표`
+          : hasMyReg && fallbackMetroCov.theaterCount > 0
+          ? `수도권 ${fallbackMetroCov.theaterCount}곳 시간표`
+          : `${cov.theaterCount}개 극장 시간표`;
 
       return `
         <article class="group flex flex-col">
@@ -6994,9 +7220,9 @@
               ${watchedObj ? '<span class="text-emerald-400 font-bold ml-auto">✓관람</span>' : ''}
             </div>
             ${
-              cov.theaterCount > 0
+              displayTheaterCount > 0
                 ? `<button type="button" data-action="jump-movie-schedule" data-movie-id="${escapeHtml(m.id)}" class="pt-0.5 text-[11px] font-bold accent-text hover:underline flex items-center gap-0.5">
-                    <span>${cov.theaterCount}개 극장 시간표</span>
+                    <span>${theaterCountLabel}</span>
                     <span>›</span>
                   </button>`
                 : `<div class="text-[10px] text-muted">${escapeHtml((m.releaseDate || '').slice(5).replace('-', '.'))} ${m.status === 'upcoming' ? '개봉' : ''}</div>`
@@ -7265,11 +7491,50 @@
     // =========================================================================
     // 8. 공통 필터 바 & 극장·상영관 구분형 시간표 카드 (롯데시네마 전용 잔여/전체석)
     // =========================================================================
-    function renderDateBar(containerId, selectedDate, actionAttr, movieObj = null, targetTheaters = null) {
+    function autoAdvanceScheduleDateIfNone() {
+      if (state.schedMovie === 'all') return false;
+      const mv = getMovie(state.schedMovie);
+      const targets = getTargetTheatersForSchedule();
+      if (!mv || !Array.isArray(targets) || targets.length === 0) return false;
+      const curAv = evaluateDateMovieAvailability(state.schedDate, mv, targets);
+      if (curAv.status !== 'none') return false;
+      const nextGood = DATES.find((d) => evaluateDateMovieAvailability(d.code, mv, targets).status === 'available');
+      if (nextGood && nextGood.code !== state.schedDate) {
+        state.schedDate = nextGood.code;
+        fetchLiveShowtimesForDate(state.schedDate);
+        return true;
+      }
+      return false;
+    }
+
+    function autoAdvanceSpecialDateIfNone() {
+      const targets = getTargetTheatersForSpecial();
+      if (!Array.isArray(targets) || targets.length === 0) return false;
+      const curAv = evaluateDateSpecialAvailability(state.specDate, state.specFormats, targets);
+      if (curAv.status !== 'none') return false;
+      const nextGood = DATES.find(
+        (d) => evaluateDateSpecialAvailability(d.code, state.specFormats, targets).status === 'available'
+      );
+      if (nextGood && nextGood.code !== state.specDate) {
+        state.specDate = nextGood.code;
+        fetchLiveShowtimesForDate(state.specDate);
+        return true;
+      }
+      return false;
+    }
+
+    function renderDateBar(containerId, selectedDate, actionAttr, movieObj = null, targetTheaters = null, specialFormats = null) {
       const el = document.getElementById(containerId);
-      if (movieObj && Array.isArray(targetTheaters) && targetTheaters.length <= 18) {
+      if ((movieObj || specialFormats) && Array.isArray(targetTheaters) && targetTheaters.length > 0 && targetTheaters.length <= 18) {
         ensureMultiDateScanForTheaters(targetTheaters, () => {
-          if (state.activeTab === 'schedule') renderScheduleView();
+          if (state.activeTab === 'schedule') {
+            autoAdvanceScheduleDateIfNone();
+            renderScheduleView();
+          }
+          if (state.activeTab === 'special') {
+            autoAdvanceSpecialDateIfNone();
+            renderSpecialView();
+          }
         });
       }
       el.innerHTML = DATES.map((d) => {
@@ -7277,6 +7542,8 @@
         let avail = null;
         if (movieObj && Array.isArray(targetTheaters)) {
           avail = evaluateDateMovieAvailability(d.code, movieObj, targetTheaters);
+        } else if (specialFormats && Array.isArray(targetTheaters)) {
+          avail = evaluateDateSpecialAvailability(d.code, specialFormats, targetTheaters);
         }
         const isDisabled = avail && avail.status === 'none';
         const isUnopened = avail && avail.status === 'unopened';
@@ -7313,7 +7580,22 @@
       }).join('');
     }
 
-    function matchTheaterZoneOrRegion(th, regionFilter) {
+    function deriveParentRegionFromDistricts(districtsArr, currentReg = '서울') {
+      if (!Array.isArray(districtsArr) || districtsArr.length === 0) return currentReg;
+      const hasS = districtsArr.some((d) => SEOUL_DISTRICTS.includes(d));
+      const hasG = districtsArr.some((d) => GYEONGGI_DISTRICTS.includes(d));
+      if (hasS && hasG) return 'all';
+      if (hasG) return '경기';
+      return '서울';
+    }
+
+    function matchTheaterZoneOrRegion(th, regionFilter, explicitDistricts = null) {
+      if (Array.isArray(explicitDistricts) && explicitDistricts.length > 0) {
+        if (regionFilter === 'fav') {
+          return state.favTheaters.includes(th.id) && explicitDistricts.includes(th.district);
+        }
+        return explicitDistricts.includes(th.district);
+      }
       if (!regionFilter || regionFilter === 'all') return true;
       if (regionFilter === '서울') return th.region === '서울';
       if (regionFilter === '경기') return th.region === '경기';
@@ -7424,17 +7706,17 @@
       const specialEventTag = tags.find((tg) => ['무대인사', 'GV', '라이브뷰잉', '시사회'].includes(tg));
       let timeTagHtml = '';
       if (specialEventTag) {
-        timeTagHtml = `<span class="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-extrabold leading-none">${escapeHtml(specialEventTag)}</span>`;
+        timeTagHtml = `<span class="px-1.5 py-0.5 rounded-md badge-event text-[10px] font-extrabold leading-none">${escapeHtml(specialEventTag)}</span>`;
       } else if (isEarly) {
-        timeTagHtml = '<span class="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[10px] font-extrabold leading-none">조조</span>';
+        timeTagHtml = '<span class="px-1.5 py-0.5 rounded-md badge-early text-[10px] font-extrabold leading-none">조조</span>';
       } else if (isNight) {
-        timeTagHtml = '<span class="px-1.5 py-0.5 rounded-md bg-indigo-500/25 text-indigo-300 text-[10px] font-extrabold leading-none">심야</span>';
+        timeTagHtml = '<span class="px-1.5 py-0.5 rounded-md badge-night text-[10px] font-extrabold leading-none">심야</span>';
       }
 
       const showSeats = isLotteRealtimeSeatsAvailable(s, th);
       const tgUsers = getTogetherUsers(makeTogetherShowKey(s, mv));
       const seatHtml = showSeats
-        ? `<div class="text-[11px] font-extrabold text-emerald-400 mt-0.5 leading-tight">${s.seatsLeft}/${s.seatsTotal}</div>`
+        ? `<div class="text-[11px] font-extrabold seat-avail-text mt-0.5 leading-tight">${s.seatsLeft}/${s.seatsTotal}</div>`
         : '';
       const tgHtml = tgUsers.length > 0
         ? `<div class="text-[10px] font-extrabold accent-text mt-0.5 leading-tight">🙋 ${tgUsers.length}명</div>`
@@ -7548,7 +7830,7 @@
             <div class="px-4 py-2 accent-soft-bg flex items-center justify-between text-xs font-extrabold accent-text">
               <span>★ 관심 영화관 (${favEntries.length}곳)</span>
             </div>
-            <div class="divide-y divide-slate-700/45">
+            <div class="divide-subtle">
               ${favEntries.map(([tid, thShows]) => renderOneTheaterBlock(tid, thShows)).join('')}
             </div>
           </div>
@@ -7557,7 +7839,7 @@
 
       if (restEntries.length > 0) {
         html += `
-          <div class="rounded-2xl surface-card overflow-hidden border border-subtle divide-y divide-slate-700/45">
+          <div class="rounded-2xl surface-card overflow-hidden border border-subtle divide-subtle">
             ${restEntries.map(([tid, thShows]) => renderOneTheaterBlock(tid, thShows)).join('')}
           </div>
         `;
@@ -7590,7 +7872,7 @@
         const slice = sorted.slice(0, pageLimit * 2);
         const remain = sorted.length - slice.length;
         containerEl.innerHTML = `
-          <div class="rounded-2xl surface-card divide-y divide-slate-700/40">
+          <div class="rounded-2xl surface-card divide-subtle">
             ${slice
               .map((s) => {
                 const mv = getMovie(s.movieId);
@@ -7611,9 +7893,9 @@
                           <span class="px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${getBrandBadgeStyle(th?.brand)}">${escapeHtml(th?.brand)}</span>
                           <span class="text-xs sm:text-sm font-bold text-main truncate">${escapeHtml(mv?.title || s.movieTitle || '상영작')}</span>
                           <span class="px-1.5 py-0.5 rounded surface-elevated text-[10px] font-bold ${s.isSpecial ? 'accent-text accent-border border' : 'text-sub'}">${escapeHtml(s.format)}</span>
-                          ${tags.includes('조조') ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">조조</span>' : ''}
-                          ${tags.includes('심야') ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-300 text-[10px] font-bold">심야</span>' : ''}
-                          ${showSeats ? `<span class="text-[11px] font-extrabold text-emerald-400">${s.seatsLeft}/${s.seatsTotal}</span>` : ''}
+                          ${tags.includes('조조') ? '<span class="px-1.5 py-0.5 rounded badge-early text-[10px] font-bold">조조</span>' : ''}
+                          ${tags.includes('심야') ? '<span class="px-1.5 py-0.5 rounded badge-night text-[10px] font-bold">심야</span>' : ''}
+                          ${showSeats ? `<span class="text-[11px] font-extrabold seat-avail-text">${s.seatsLeft}/${s.seatsTotal}</span>` : ''}
                         </div>
                         <div class="text-[11px] text-sub mt-0.5">${escapeHtml(th?.name)} (${escapeHtml(th?.district)}) · ${escapeHtml(s.hall)}</div>
                       </div>
@@ -7669,7 +7951,7 @@
                       <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full border border-strong surface-elevated text-xs font-extrabold text-main">예매</a>
                     </div>
                   </div>
-                  <div class="space-y-4 divide-y divide-slate-700/35">
+                  <div class="space-y-4 divide-subtle">
                     ${Array.from(byMovie.entries())
                       .map(([mid, shows], idx) => {
                         const mv = getMovie(mid);
@@ -7853,8 +8135,7 @@
 
     function populateScheduleDropdowns() {
       const filteredTheaters = THEATERS.filter((t) => {
-        if (!matchTheaterZoneOrRegion(t, state.schedRegion)) return false;
-        if (state.schedDistricts.length > 0 && !state.schedDistricts.includes(t.district)) return false;
+        if (!matchTheaterZoneOrRegion(t, state.schedRegion, state.schedDistricts)) return false;
         if (!state.schedChains.includes('all') && !state.schedChains.includes(t.brand)) return false;
         return true;
       });
@@ -7904,15 +8185,27 @@
 
     function renderScheduleView() {
       const dateShows = getShowtimesForDate(state.schedDate);
-      const activeSchedMovieObj = state.schedMovie !== 'all' ? getMovie(state.schedMovie) : null;
-      const activeSchedTargetTheaters = activeSchedMovieObj ? getTargetTheatersForSchedule() : null;
-      renderDateBar('scheduleDateBar', state.schedDate, 'sched-date', activeSchedMovieObj, activeSchedTargetTheaters);
-      renderQuickMovieAndTimeBars(dateShows);
       renderRegionBar('scheduleRegionBar', state.schedRegion, 'sched-region');
       renderChainBar();
       populateScheduleDropdowns();
       renderDistrictSelectedChips(state.schedDistricts, 'schedSelectedDistrictChips', 'schedule');
       renderSavedConditionChips('schedule', 'savedCondBarSchedule');
+
+      const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
+      const theaterScopedShows = dateShows.filter((s) => {
+        const th = getTheater(s.theaterId);
+        if (!th) return false;
+        if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return false;
+        if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
+        if (state.schedTheater !== 'all' && s.theaterId !== state.schedTheater) return false;
+        if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const activeSchedMovieObj = state.schedMovie !== 'all' ? getMovie(state.schedMovie) : null;
+      const activeSchedTargetTheaters = activeSchedMovieObj ? getTargetTheatersForSchedule() : null;
+      renderDateBar('scheduleDateBar', state.schedDate, 'sched-date', activeSchedMovieObj, activeSchedTargetTheaters);
+      renderQuickMovieAndTimeBars(theaterScopedShows);
 
       const advPanel = document.getElementById('advSchedFilterPanel');
       if (advPanel) advPanel.classList.toggle('hidden', !state.schedAdvOpen);
@@ -7935,16 +8228,7 @@
         }`;
       });
 
-      const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
-
-      const items = dateShows.filter((s) => {
-        const th = getTheater(s.theaterId);
-        if (!th) return false;
-        if (!matchTheaterZoneOrRegion(th, state.schedRegion)) return false;
-        if (state.schedDistricts.length > 0 && !state.schedDistricts.includes(th.district)) return false;
-        if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
-        if (state.schedTheater !== 'all' && s.theaterId !== state.schedTheater) return false;
-        if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return false;
+      const items = theaterScopedShows.filter((s) => {
         if (state.schedMovie !== 'all' && s.movieId !== state.schedMovie) return false;
         if (state.schedCheapOnly && !s.cheap) return false;
 
@@ -7960,7 +8244,7 @@
       });
 
       const cov = summarizeCrossBrandCoverage(items);
-      document.getElementById('scheduleStatusText').textContent = `${cov.theaterCount}곳 · ${items.length}회`;
+      document.getElementById('scheduleStatusText').textContent = `${cov.theaterCount}곳 · ${items.length}회${formatStreamingProgressSuffix(state.schedDate)}`;
 
       if (state.schedMovie !== 'all' && state.schedViewMode === 'byMovie') {
         const targetMv = getMovie(state.schedMovie);
@@ -8018,7 +8302,8 @@
     // =========================================================================
     function renderSpecialView() {
       renderRegionBar('specialRegionBar', state.specRegion, 'spec-region');
-      renderDateBar('specialDateBar', state.specDate, 'spec-date');
+      const specTargetTheaters = getTargetTheatersForSpecial();
+      renderDateBar('specialDateBar', state.specDate, 'spec-date', null, specTargetTheaters, state.specFormats);
       renderDistrictSelectedChips(state.specDistricts, 'specSelectedDistrictChips', 'special');
       renderSavedConditionChips('special', 'savedCondBarSpecial');
 
@@ -8055,8 +8340,7 @@
 
         const th = getTheater(s.theaterId);
         if (!th) return false;
-        if (!matchTheaterZoneOrRegion(th, state.specRegion)) return false;
-        if (state.specDistricts.length > 0 && !state.specDistricts.includes(th.district)) return false;
+        if (!matchTheaterZoneOrRegion(th, state.specRegion, state.specDistricts)) return false;
 
         const effMins = effectiveMinutes(s.time);
         if (!matchStartTimeFilter(effMins, state.specTimeRange)) return false;
@@ -8069,7 +8353,7 @@
       });
 
       const thCount = new Set(items.map((i) => i.theaterId)).size;
-      document.getElementById('specialStatusText').textContent = `${thCount}곳 · ${items.length}회`;
+      document.getElementById('specialStatusText').textContent = `${thCount}곳 · ${items.length}회${formatStreamingProgressSuffix(state.specDate)}`;
 
       renderShowtimeGroups(items, state.specViewMode, document.getElementById('specialListContainer'), state.specPageLimit, 'more-spec-page');
     }
@@ -8157,11 +8441,24 @@
       const box = document.getElementById('myContentContainer');
 
       if (state.mySubTab === 'times') {
-        actionRow.classList.add('hidden');
-        actionRow.classList.remove('flex');
-        actionRow.innerHTML = '';
-
         const savedShows = state.likedShowtimes.map((id) => findShowtimeById(id)).filter(Boolean);
+        const expiredCount = savedShows.filter((s) => isShowtimeExpired(s)).length;
+
+        if (expiredCount > 0) {
+          actionRow.classList.remove('hidden');
+          actionRow.classList.add('flex');
+          actionRow.innerHTML = `
+            <button type="button" data-action="clear-expired-liked-times" class="ml-auto px-3 py-1.5 rounded-xl surface-elevated border border-subtle text-xs font-bold text-sub hover:text-rose-400 flex items-center gap-1.5 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>지난 시간 정리 (${expiredCount})</span>
+            </button>
+          `;
+        } else {
+          actionRow.classList.add('hidden');
+          actionRow.classList.remove('flex');
+          actionRow.innerHTML = '';
+        }
+
         if (savedShows.length === 0) {
           box.innerHTML = `
             <div class="p-10 rounded-2xl surface-card text-center space-y-2.5">
@@ -8174,13 +8471,15 @@
             .map((s) => {
               const mv = getMovie(s.movieId);
               const th = getTheater(s.theaterId);
+              const expired = isShowtimeExpired(s);
               return `
-                <div class="p-3.5 rounded-2xl surface-card flex items-center justify-between gap-3">
+                <div class="p-3.5 rounded-2xl surface-card flex items-center justify-between gap-3 ${expired ? 'opacity-60' : ''}">
                   <button type="button" data-action="open-showtime" data-show-id="${escapeHtml(s.id)}" class="text-left flex-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-xs font-bold accent-text">${escapeHtml(s.date.slice(5))}</span>
+                      <span class="text-xs font-bold ${expired ? 'text-muted line-through' : 'accent-text'}">${escapeHtml(s.date.slice(5))}</span>
                       <span class="text-sm font-extrabold text-main">${escapeHtml(s.time)} ~ ${calcEndTime(s.time, mv?.runtime, s.endTime)}</span>
                       <span class="px-1.5 py-0.5 rounded surface-elevated text-[10px] font-bold text-main">${escapeHtml(s.format)}</span>
+                      ${expired ? '<span class="px-1.5 py-0.5 rounded surface-elevated text-[10px] font-bold text-muted">상영 종료</span>' : ''}
                     </div>
                     <div class="text-xs font-extrabold text-main mt-1 truncate">${escapeHtml(mv?.title || s.movieTitle)}</div>
                     <div class="text-[11px] text-sub">${escapeHtml(th?.name)} (${escapeHtml(th?.district)}) · ${escapeHtml(s.hall)}</div>
@@ -8196,7 +8495,7 @@
         actionRow.classList.remove('flex');
         actionRow.innerHTML = '';
 
-        const list = state.likedMovies.map(getMovie).filter(Boolean);
+        const list = state.likedMovies.map((id) => getMovieOrSnapshot(id)).filter(Boolean);
         if (list.length === 0) {
           box.innerHTML = `
             <div class="p-10 rounded-2xl surface-card text-center space-y-2.5">
@@ -8241,7 +8540,7 @@
         } else {
           box.innerHTML = state.watchedMovies
             .map((entry) => {
-              const m = getMovie(entry.id);
+              const m = getMovieOrSnapshot(entry.id, entry);
               if (!m) return '';
               const th = entry.theaterId ? getTheater(entry.theaterId) : null;
               return `
@@ -8406,29 +8705,99 @@
       'settingsModal'
     ];
 
-    function openModal(targetId) {
+    function openModal(targetId, preserveScroll = false) {
+      const wasClosed = !_currentOpenModalId;
+      if (
+        (targetId === 'myRegionModal' || targetId === 'writeWatchedModal') &&
+        (_currentOpenModalId === 'movieDetailModal' || _currentOpenModalId === 'settingsModal')
+      ) {
+        _returnParentModalId = _currentOpenModalId;
+      } else if (targetId !== 'myRegionModal' && targetId !== 'writeWatchedModal') {
+        _returnParentModalId = null;
+      }
+      _currentOpenModalId = targetId;
+
+      if (window.history && typeof window.history.pushState === 'function') {
+        try {
+          if (wasClosed && !_modalHistoryActive) {
+            window.history.pushState({ cinemagiModal: targetId }, '');
+            _modalHistoryActive = true;
+          } else if (_modalHistoryActive && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({ cinemagiModal: targetId }, '');
+          }
+        } catch (e) {}
+      }
+
       document.getElementById('modalBackdrop').classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      syncBodyScrollLock();
       MODAL_IDS.forEach((id) => {
         const el = document.getElementById(id);
         el.classList.toggle('hidden', id !== targetId);
       });
-      if (targetId === 'movieDetailModal') {
+      if (targetId === 'movieDetailModal' && !preserveScroll) {
         const dc = document.getElementById('movieDetailContent');
         if (dc) dc.scrollTop = 0;
       }
       if (window.lucide) window.lucide.createIcons();
     }
 
-    function closeAllModals() {
+    function closeAllModals(opts = null) {
+      const fromPopstate = Boolean(opts && opts.fromPopstate);
+      _currentOpenModalId = null;
+      _returnParentModalId = null;
       document.getElementById('modalBackdrop').classList.add('hidden');
-      document.body.style.overflow = '';
       MODAL_IDS.forEach((id) => document.getElementById(id).classList.add('hidden'));
+      syncBodyScrollLock();
+
+      if (!fromPopstate && _modalHistoryActive && window.history && typeof window.history.back === 'function') {
+        _modalHistoryActive = false;
+        _suppressNextPopstate = true;
+        try {
+          window.history.back();
+        } catch (e) {
+          _suppressNextPopstate = false;
+        }
+        setTimeout(() => {
+          _suppressNextPopstate = false;
+        }, 120);
+      }
+    }
+
+    function closeOrReturnModal(opts = null) {
+      const fromPopstate = Boolean(opts && opts.fromPopstate);
+      if (
+        _returnParentModalId &&
+        (_currentOpenModalId === 'myRegionModal' || _currentOpenModalId === 'writeWatchedModal')
+      ) {
+        const parentId = _returnParentModalId;
+        _returnParentModalId = null;
+        openModal(parentId, true);
+        if (fromPopstate && !_modalHistoryActive && window.history && typeof window.history.pushState === 'function') {
+          try {
+            window.history.pushState({ cinemagiModal: parentId }, '');
+            _modalHistoryActive = true;
+          } catch (e) {}
+        }
+        if (parentId === 'movieDetailModal') {
+          fetchLiveShowtimesForDate(state.detailDate);
+          renderMovieDetailModalBody();
+        }
+        return;
+      }
+      closeAllModals(opts);
     }
 
     // 내 지역 설정 모달 열기·렌더링
     function openMyRegionModal() {
       state.myRegionTemp = [...state.myRegion.districts];
+      state.myRegionModalQuery = '';
+      const qInp = document.getElementById('myRegionModalSearchInput');
+      if (qInp) qInp.value = '';
+      if (state.myRegionTemp.length > 0 && GYEONGGI_DISTRICTS.includes(state.myRegionTemp[0])) {
+        state.myRegionModalTab = '경기';
+      } else {
+        state.myRegionModalTab = '서울';
+      }
       renderMyRegionModalContent();
       openModal('myRegionModal');
     }
@@ -8516,7 +8885,7 @@
 
     // 영화 상세 모달 (13일 동시 fetch 제거, 선택된 날짜 1건만 fetch)
     function openMovieDetail(movieId) {
-      const m = getMovie(movieId);
+      const m = getMovieOrSnapshot(movieId);
       if (!m) return;
       state.detailMovieId = m.id;
       if (typeof hydrateSingleMovieCreditsIfNeeded === 'function') {
@@ -8531,10 +8900,10 @@
     }
 
     function renderMovieDetailModalBody() {
-      const m = getMovie(state.detailMovieId);
+      const m = getMovieOrSnapshot(state.detailMovieId);
       if (!m) return;
       const isLiked = state.likedMovies.includes(m.id);
-      const watchedObj = state.watchedMovies.find((w) => w.id === m.id);
+      const watchedObj = findWatchedEntryForMovie(m);
       const hasMy = state.myRegion.districts.length > 0;
 
       const movieShows = getShowtimesForDate(state.detailDate).filter((s) => {
@@ -8598,7 +8967,7 @@
             <div class="space-y-1 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-md surface-elevated text-[10px] font-bold text-main">${escapeHtml(m.ageRating)}</span>
-                ${m.isRerelease ? '<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 text-[10px] font-bold">재개봉</span>' : ''}
+                ${m.isRerelease ? '<span class="px-2 py-0.5 rounded-md badge-event text-[10px] font-bold">재개봉</span>' : ''}
                 ${m.score > 0 ? `<span class="text-xs font-extrabold text-amber-400">★ ${m.score}%</span>` : ''}
               </div>
               <h3 class="text-base sm:text-lg font-extrabold text-main leading-snug">${escapeHtml(m.title)}</h3>
@@ -8652,7 +9021,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span class="text-sm font-extrabold text-main">상영 영화관</span>
-                  <span class="text-[11px] text-sub ml-1.5">${detailCov.theaterCount}곳 · ${detailCov.showCount}회</span>
+                  <span class="text-[11px] text-sub ml-1.5">${detailCov.theaterCount}곳 · ${detailCov.showCount}회${escapeHtml(formatStreamingProgressSuffix(state.detailDate))}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1">
                   ${detailCov.brandBreakdown.map((b) => `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${getBrandBadgeStyle(b.brand)}">${escapeHtml(b.brand)} ${b.count}</span>`).join('')}
@@ -8848,7 +9217,7 @@
             showSeats
               ? `<div class="flex items-center justify-between pt-1.5 border-t border-subtle">
                   <span class="text-sub">잔여 좌석${s.checkedAt ? ` (${escapeHtml(s.checkedAt)} 확인)` : ''}</span>
-                  <span class="font-extrabold text-emerald-400">${s.seatsLeft} / ${s.seatsTotal}석</span>
+                  <span class="font-extrabold seat-avail-text">${s.seatsLeft} / ${s.seatsTotal}석</span>
                 </div>`
               : ''
           }
@@ -8876,7 +9245,18 @@
     }
 
     function openWriteWatchedModal(preselectMovieId) {
-      const allMovies = MOVIES;
+      const poolMap = new Map(MOVIES.map((m) => [m.id, m]));
+      if (preselectMovieId && !poolMap.has(preselectMovieId)) {
+        const snap = getMovieOrSnapshot(preselectMovieId);
+        if (snap) poolMap.set(snap.id, snap);
+      }
+      state.watchedMovies.forEach((w) => {
+        if (w && w.id && !poolMap.has(w.id)) {
+          const snap = getMovieOrSnapshot(w.id, w);
+          if (snap) poolMap.set(snap.id, snap);
+        }
+      });
+      const allMovies = Array.from(poolMap.values());
       const mvSel = document.getElementById('watchedMovieSelect');
       mvSel.innerHTML = allMovies.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)}</option>`).join('');
       if (preselectMovieId && allMovies.some((m) => m.id === preselectMovieId)) {
@@ -8888,7 +9268,7 @@
         `<option value="">선택 안 함</option>` +
         THEATERS.map((t) => `<option value="${escapeHtml(t.id)}">[${escapeHtml(t.district)}] ${escapeHtml(t.name)}</option>`).join('');
 
-      const existing = state.watchedMovies.find((w) => w.id === mvSel.value);
+      const existing = findWatchedEntryForMovie(mvSel.value);
       document.getElementById('watchedDateInput').value = existing?.watchedAt || getTodayYmd();
       document.getElementById('watchedRatingSelect').value = existing?.rating || '4.5';
       thSel.value = existing?.theaterId || '';
@@ -8900,13 +9280,13 @@
     function openTasteRecommendation() {
       const genreScore = {};
       state.likedMovies.forEach((id) => {
-        const m = getMovie(id);
+        const m = getMovieOrSnapshot(id);
         (m?.genres || []).forEach((g) => {
           genreScore[g] = (genreScore[g] || 0) + 1.2;
         });
       });
       state.watchedMovies.forEach((w) => {
-        const m = getMovie(w.id);
+        const m = getMovieOrSnapshot(w.id, w);
         const weight = Number(w.rating || 4.0) >= 4.0 ? 1.6 : 0.6;
         (m?.genres || []).forEach((g) => {
           genreScore[g] = (genreScore[g] || 0) + weight;
@@ -8914,6 +9294,7 @@
       });
 
       const watchedIds = new Set(state.watchedMovies.map((w) => w.id));
+      const watchedNorms = new Set(state.watchedMovies.map((w) => normTitleKey(w.title || '')).filter(Boolean));
       const topGenres = Object.entries(genreScore)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 2)
@@ -8922,7 +9303,7 @@
       document.getElementById('tasteSubtitle').textContent =
         topGenres.length > 0 ? `선호 장르: ${topGenres.join(' · ')}` : '예매·평점 상위 상영작';
 
-      const recs = MOVIES.filter((m) => !watchedIds.has(m.id))
+      const recs = MOVIES.filter((m) => !watchedIds.has(m.id) && !watchedNorms.has(normTitleKey(m.title)))
         .map((m) => {
           const matchPts =
             (m.genres || []).reduce((acc, g) => acc + (genreScore[g] || 0) * 15, 0) +
@@ -9090,6 +9471,7 @@
         state.myRegion.districts = parsed.myRegion.districts.filter((d) => ALL_DISTRICTS.includes(d)).slice(0, 5);
       }
       if (Array.isArray(parsed.likedMovies)) state.likedMovies = parsed.likedMovies;
+      if (parsed.likedMovieSnapshots && typeof parsed.likedMovieSnapshots === 'object') state.likedMovieSnapshots = parsed.likedMovieSnapshots;
       if (Array.isArray(parsed.watchedMovies)) state.watchedMovies = parsed.watchedMovies;
       if (Array.isArray(parsed.likedShowtimes)) state.likedShowtimes = parsed.likedShowtimes;
       if (parsed.likedShowtimeSnapshots && typeof parsed.likedShowtimeSnapshots === 'object') {
@@ -9124,15 +9506,14 @@
 
       const merged = [];
       const seenNorms = new Set();
+      let stateMigrated = false;
+
       (tmdbList || []).forEach((tm) => {
         if (!tm || !tm.title) return;
         const k = normTitleKey(tm.title);
         const liveMatch = k ? liveByNorm.get(k) : null;
         const nextMv = { ...tm };
         if (liveMatch) {
-          if (liveMatch.id && liveMatch.id !== nextMv.id && state.likedMovies.includes(liveMatch.id)) {
-            state.likedMovies = Array.from(new Set(state.likedMovies.map((id) => (id === liveMatch.id ? nextMv.id : id))));
-          }
           if (liveMatch._realRating && liveMatch.ageRating) {
             nextMv.ageRating = liveMatch.ageRating;
             nextMv._realRating = true;
@@ -9144,10 +9525,58 @@
           if (Array.isArray(liveMatch.formats)) {
             nextMv.formats = Array.from(new Set([...(nextMv.formats || ['2D']), ...liveMatch.formats]));
           }
+          if (liveMatch.id && liveMatch.id !== nextMv.id) {
+            if (state.likedMovies.includes(liveMatch.id)) {
+              state.likedMovies = Array.from(new Set(state.likedMovies.map((id) => (id === liveMatch.id ? nextMv.id : id))));
+              stateMigrated = true;
+            }
+            if (state.likedMovieSnapshots && state.likedMovieSnapshots[liveMatch.id]) {
+              state.likedMovieSnapshots[nextMv.id] = buildMovieSnapshot(nextMv) || state.likedMovieSnapshots[liveMatch.id];
+              delete state.likedMovieSnapshots[liveMatch.id];
+              stateMigrated = true;
+            }
+          }
         }
+
+        if (k && Array.isArray(state.watchedMovies) && state.watchedMovies.length > 0) {
+          let touchedWatched = false;
+          state.watchedMovies.forEach((w) => {
+            if (!w) return;
+            const idMatchesOldLive = liveMatch && liveMatch.id && w.id === liveMatch.id && liveMatch.id !== nextMv.id;
+            const titleMatchesOldLive = String(w.id || '').startsWith('live_mv_') && w.title && normTitleKey(w.title) === k;
+            if (idMatchesOldLive || titleMatchesOldLive) {
+              w.id = nextMv.id;
+              w.title = nextMv.title || w.title;
+              w.posterUrl = nextMv.posterUrl || w.posterUrl;
+              w.genres = Array.isArray(nextMv.genres) && nextMv.genres.length > 0 ? [...nextMv.genres] : w.genres;
+              w.score = nextMv.score || w.score;
+              w.snapshot = buildMovieSnapshot(nextMv) || w.snapshot;
+              touchedWatched = true;
+            }
+          });
+          if (touchedWatched) {
+            const seenW = new Set();
+            state.watchedMovies = state.watchedMovies.filter((w) => {
+              if (!w || !w.id || seenW.has(w.id)) return false;
+              seenW.add(w.id);
+              return true;
+            });
+            stateMigrated = true;
+          }
+        }
+
+        if (state.detailMovieId && liveMatch && liveMatch.id === state.detailMovieId && liveMatch.id !== nextMv.id) {
+          state.detailMovieId = nextMv.id;
+        }
+        if (state.schedMovie && liveMatch && liveMatch.id === state.schedMovie && liveMatch.id !== nextMv.id) {
+          state.schedMovie = nextMv.id;
+        }
+
         merged.push(nextMv);
         if (k) seenNorms.add(k);
       });
+
+      if (stateMigrated) persistState();
 
       // TMDB 목록에 없는 실제 극장 상영작(독립·예술·기획전·라이브뷰잉 등)이 증발하지 않도록 보존
       MOVIES.forEach((lm) => {
@@ -9401,8 +9830,12 @@
           if (state.detailRegion === 'my') state.detailRegion = 'all';
           showToast('내 지역 설정을 해제했습니다.');
         }
+        autoAdvanceScheduleDateIfNone();
+        autoAdvanceSpecialDateIfNone();
         persistState();
-        closeAllModals();
+        closeOrReturnModal();
+        if (state.activeTab === 'schedule') fetchLiveShowtimesForDate(state.schedDate);
+        if (state.activeTab === 'special') fetchLiveShowtimesForDate(state.specDate);
         renderAll();
       });
 
@@ -9506,8 +9939,12 @@
           return;
         }
         state.schedRegion = reg;
+        if (reg === '서울') state.schedDistricts = state.schedDistricts.filter((d) => SEOUL_DISTRICTS.includes(d));
+        else if (reg === '경기') state.schedDistricts = state.schedDistricts.filter((d) => GYEONGGI_DISTRICTS.includes(d));
+        else if (reg === 'my' || reg === 'fav') state.schedDistricts = [];
         state.schedTheater = 'all';
         state.schedPageLimit = 30;
+        autoAdvanceScheduleDateIfNone();
         persistState();
         fetchLiveShowtimesForDate(state.schedDate);
         renderScheduleView();
@@ -9537,14 +9974,17 @@
           }
         }
         state.schedTheater = 'all';
+        autoAdvanceScheduleDateIfNone();
         renderScheduleView();
       });
       document.getElementById('scheduleTheaterSelect').addEventListener('change', (e) => {
         state.schedTheater = e.target.value;
+        autoAdvanceScheduleDateIfNone();
         renderScheduleView();
       });
       document.getElementById('scheduleMovieSelect').addEventListener('change', (e) => {
         state.schedMovie = e.target.value;
+        autoAdvanceScheduleDateIfNone();
         renderScheduleView();
       });
       document.getElementById('scheduleStartSelect').addEventListener('change', (e) => {
@@ -9577,7 +10017,11 @@
           return;
         }
         state.specRegion = reg;
+        if (reg === '서울') state.specDistricts = state.specDistricts.filter((d) => SEOUL_DISTRICTS.includes(d));
+        else if (reg === '경기') state.specDistricts = state.specDistricts.filter((d) => GYEONGGI_DISTRICTS.includes(d));
+        else if (reg === 'my' || reg === 'fav') state.specDistricts = [];
         state.specPageLimit = 30;
+        autoAdvanceSpecialDateIfNone();
         persistState();
         fetchLiveShowtimesForDate(state.specDate);
         renderSpecialView();
@@ -9599,6 +10043,7 @@
           }
         }
         state.specPageLimit = 30;
+        autoAdvanceSpecialDateIfNone();
         renderSpecialView();
       });
       document.getElementById('specialDateBar').addEventListener('click', (e) => {
@@ -9632,9 +10077,19 @@
       document.getElementById('applyDistrictBtn').addEventListener('click', () => {
         if (state.districtModalTarget === 'schedule') {
           state.schedDistricts = [...state.districtModalTemp];
+          if (state.schedDistricts.length > 0) {
+            state.schedRegion = deriveParentRegionFromDistricts(state.schedDistricts, state.schedRegion);
+          }
           state.schedTheater = 'all';
+          autoAdvanceScheduleDateIfNone();
+          fetchLiveShowtimesForDate(state.schedDate);
         } else {
           state.specDistricts = [...state.districtModalTemp];
+          if (state.specDistricts.length > 0) {
+            state.specRegion = deriveParentRegionFromDistricts(state.specDistricts, state.specRegion);
+          }
+          autoAdvanceSpecialDateIfNone();
+          fetchLiveShowtimesForDate(state.specDate);
         }
         persistState();
         closeAllModals();
@@ -9672,7 +10127,7 @@
 
       // 본 영화 저장
       document.getElementById('watchedMovieSelect').addEventListener('change', (e) => {
-        const existing = state.watchedMovies.find((w) => w.id === e.target.value);
+        const existing = findWatchedEntryForMovie(e.target.value);
         if (existing) {
           document.getElementById('watchedDateInput').value = existing.watchedAt || getTodayYmd();
           document.getElementById('watchedRatingSelect').value = existing.rating || '4.5';
@@ -9688,17 +10143,37 @@
         const theaterId = document.getElementById('watchedTheaterSelect').value;
         const memo = document.getElementById('watchedMemoModalInput').value.trim();
 
-        const existing = state.watchedMovies.find((w) => w.id === mid);
+        const snap = buildMovieSnapshot(getMovieOrSnapshot(mid));
+        const existing = findWatchedEntryForMovie(mid);
         if (existing) {
+          existing.id = mid;
           existing.watchedAt = watchedAt;
           existing.rating = rating;
           existing.theaterId = theaterId;
           existing.memo = memo;
+          if (snap) {
+            existing.title = snap.title;
+            existing.posterUrl = snap.posterUrl;
+            existing.genres = snap.genres;
+            existing.score = snap.score;
+            existing.snapshot = snap;
+          }
         } else {
-          state.watchedMovies.unshift({ id: mid, watchedAt, rating, theaterId, memo });
+          state.watchedMovies.unshift({
+            id: mid,
+            title: snap?.title || '영화',
+            posterUrl: snap?.posterUrl || '',
+            genres: snap?.genres || ['영화'],
+            score: snap?.score || 0,
+            snapshot: snap,
+            watchedAt,
+            rating,
+            theaterId,
+            memo
+          });
         }
         persistState();
-        closeAllModals();
+        closeOrReturnModal();
         renderAll();
         showToast('관람 기록을 저장했습니다.');
       });
@@ -9763,6 +10238,7 @@
           exportedAt: new Date().toISOString(),
           myRegion: state.myRegion,
           likedMovies: state.likedMovies,
+          likedMovieSnapshots: state.likedMovieSnapshots,
           watchedMovies: state.watchedMovies,
           likedShowtimes: state.likedShowtimes,
           likedShowtimeSnapshots: state.likedShowtimeSnapshots,
@@ -9826,8 +10302,28 @@
       });
 
       document.getElementById('modalBackdrop').addEventListener('click', (e) => {
-        if (e.target.id === 'modalBackdrop' || e.target.closest('[data-close-modal]')) {
+        if (e.target.closest('[data-close-modal]')) {
+          closeOrReturnModal();
+        } else if (e.target.id === 'modalBackdrop') {
           closeAllModals();
+        }
+      });
+
+      window.addEventListener('popstate', () => {
+        if (_suppressNextPopstate) {
+          _suppressNextPopstate = false;
+          return;
+        }
+        _modalHistoryActive = false;
+        if (_currentOpenModalId) {
+          closeOrReturnModal({ fromPopstate: true });
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && _currentOpenModalId) {
+          e.preventDefault();
+          closeOrReturnModal();
         }
       });
 
@@ -9894,6 +10390,16 @@
             return;
           }
           state.detailRegion = reg;
+          const detMv = getMovieOrSnapshot(state.detailMovieId);
+          if (detMv) {
+            const curAv = evaluateDateMovieAvailability(state.detailDate, detMv, getTargetTheatersForDetail());
+            if (curAv.status === 'none') {
+              const nextGood = DATES.find(
+                (d) => evaluateDateMovieAvailability(d.code, detMv, getTargetTheatersForDetail()).status === 'available'
+              );
+              if (nextGood) state.detailDate = nextGood.code;
+            }
+          }
           fetchLiveShowtimesForDate(state.detailDate);
           renderMovieDetailModalBody();
         } else if (action === 'set-detail-hall') {
@@ -9915,7 +10421,13 @@
           const idx = state.likedMovies.indexOf(mid);
           if (idx >= 0) {
             state.likedMovies.splice(idx, 1);
+            if (state.likedMovieSnapshots) delete state.likedMovieSnapshots[mid];
           } else {
+            const snap = buildMovieSnapshot(getMovieOrSnapshot(mid));
+            if (snap) {
+              if (!state.likedMovieSnapshots) state.likedMovieSnapshots = {};
+              state.likedMovieSnapshots[mid] = snap;
+            }
             state.likedMovies.push(mid);
           }
           persistState();
@@ -9927,9 +10439,35 @@
           openWriteWatchedModal(el.getAttribute('data-movie-id') || null);
         } else if (action === 'remove-watched') {
           const mid = el.getAttribute('data-movie-id');
-          state.watchedMovies = state.watchedMovies.filter((w) => w.id !== mid);
+          const targetObj = getMovieOrSnapshot(mid);
+          const targetNorm = targetObj?.title ? normTitleKey(targetObj.title) : '';
+          state.watchedMovies = state.watchedMovies.filter(
+            (w) => w.id !== mid && (!targetNorm || !w.title || normTitleKey(w.title) !== targetNorm)
+          );
           persistState();
           renderAll();
+        } else if (action === 'clear-expired-liked-times') {
+          const beforeLen = state.likedShowtimes.length;
+          const removedIds = [];
+          state.likedShowtimes = state.likedShowtimes.filter((sid) => {
+            const s = findShowtimeById(sid);
+            if (s && isShowtimeExpired(s)) {
+              removedIds.push(sid);
+              return false;
+            }
+            return true;
+          });
+          if (state.likedShowtimeSnapshots) {
+            removedIds.forEach((sid) => {
+              delete state.likedShowtimeSnapshots[sid];
+            });
+          }
+          const removedCnt = beforeLen - state.likedShowtimes.length;
+          if (removedCnt > 0) {
+            persistState();
+            renderAll();
+            showToast(`지난 상영 시간 ${removedCnt}건을 정리했습니다.`);
+          }
         } else if (action === 'jump-movie-schedule') {
           const mid = el.getAttribute('data-movie-id');
           closeAllModals();
@@ -9985,6 +10523,7 @@
         } else if (action === 'pick-quick-movie') {
           state.schedMovie = el.getAttribute('data-movie-id') || 'all';
           state.schedViewMode = 'byMovie';
+          autoAdvanceScheduleDateIfNone();
           renderScheduleView();
         } else if (action === 'pick-quick-time') {
           state.schedStartRange = el.getAttribute('data-time') || 'all';
@@ -10049,15 +10588,32 @@
           const dist = el.getAttribute('data-district');
           if (scope === 'schedule') {
             state.schedDistricts = state.schedDistricts.filter((d) => d !== dist);
+            if (state.schedDistricts.length > 0) {
+              state.schedRegion = deriveParentRegionFromDistricts(state.schedDistricts, state.schedRegion);
+            }
+            autoAdvanceScheduleDateIfNone();
+            fetchLiveShowtimesForDate(state.schedDate);
           } else {
             state.specDistricts = state.specDistricts.filter((d) => d !== dist);
+            if (state.specDistricts.length > 0) {
+              state.specRegion = deriveParentRegionFromDistricts(state.specDistricts, state.specRegion);
+            }
+            autoAdvanceSpecialDateIfNone();
+            fetchLiveShowtimesForDate(state.specDate);
           }
           persistState();
           renderAll();
         } else if (action === 'clear-districts-scope') {
           const scope = el.getAttribute('data-scope');
-          if (scope === 'schedule') state.schedDistricts = [];
-          else state.specDistricts = [];
+          if (scope === 'schedule') {
+            state.schedDistricts = [];
+            autoAdvanceScheduleDateIfNone();
+            fetchLiveShowtimesForDate(state.schedDate);
+          } else {
+            state.specDistricts = [];
+            autoAdvanceSpecialDateIfNone();
+            fetchLiveShowtimesForDate(state.specDate);
+          }
           persistState();
           renderAll();
         } else if (action === 'more-sched-page') {
@@ -10164,7 +10720,7 @@
           } catch (e) {}
           gateError?.classList.add('hidden');
           gateOverlay?.classList.add('hidden');
-          document.body.classList.remove('overflow-hidden');
+          syncBodyScrollLock();
           if (gateInput) gateInput.value = '';
           bootUnlockedApp();
           showToast('환영합니다! 입장 확인이 완료되었어요.');
@@ -10192,19 +10748,19 @@
         closeAllModals();
         if (gateOverlay) {
           gateOverlay.classList.remove('hidden');
-          document.body.classList.add('overflow-hidden');
+          syncBodyScrollLock();
           setTimeout(() => gateInput?.focus(), 60);
         }
       });
 
       if (isClubUnlocked()) {
         gateOverlay?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
+        syncBodyScrollLock();
         bootUnlockedApp();
       } else {
         applySettingsToDom();
         gateOverlay?.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        syncBodyScrollLock();
         if (window.lucide) window.lucide.createIcons();
         setTimeout(() => gateInput?.focus(), 60);
       }
