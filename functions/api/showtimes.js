@@ -717,6 +717,7 @@ export async function onRequestGet(context) {
   const reqUrl = new URL(request.url);
   const dateParam = reqUrl.searchParams.get('date') || getKstTodayYmd();
   const kobisBatchParam = reqUrl.searchParams.get('kobisBatch') || '';
+  const onlyLotteParam = reqUrl.searchParams.get('onlyLotte') === '1';
 
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(dateParam)) {
     return jsonResponse({ ok: false, error: '날짜 형식은 YYYY-MM-DD 이어야 합니다.' }, 400);
@@ -726,6 +727,8 @@ export async function onRequestGet(context) {
   normalizedCacheUrl.searchParams.set('date', dateParam);
   if (kobisBatchParam) {
     normalizedCacheUrl.searchParams.set('kobisBatch', kobisBatchParam);
+  } else if (onlyLotteParam) {
+    normalizedCacheUrl.searchParams.set('onlyLotte', '1');
   }
 
   const cache = caches.default;
@@ -771,6 +774,30 @@ export async function onRequestGet(context) {
         },
         502
       );
+    }
+  }
+
+  // 롯데시네마 잔여석 단독 3분 주기 경량 갱신 요청 처리
+  if (onlyLotteParam) {
+    try {
+      const checkedAt = getKstHhmm();
+      const lotteVal = await fetchLotteSeoulShowtimes(dateParam, checkedAt);
+      const showtimes = dedupShowtimes(lotteVal.showtimes);
+      const payload = {
+        ok: true,
+        onlyLotte: true,
+        date: dateParam,
+        generatedAt: new Date().toISOString(),
+        theaters: lotteVal.theaters,
+        showtimes
+      };
+      const out = jsonResponse(payload, 200, {
+        'Cache-Control': `public, max-age=${LOTTE_CACHE_TTL_SECONDS}`
+      });
+      context.waitUntil(cache.put(cacheKey, out.clone()));
+      return out;
+    } catch (err) {
+      return jsonResponse({ ok: false, error: String(err?.message || err), showtimes: [] }, 502);
     }
   }
 
