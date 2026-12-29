@@ -437,10 +437,13 @@
     <!-- 3-2. 같이 보기 공용 탭 -->
     <section id="view-together" class="hidden space-y-3.5">
       <div class="p-3.5 rounded-2xl surface-card flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex rounded-xl surface-elevated p-0.5" id="togetherFilterBar">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 id="togetherViewTitle" class="text-sm font-extrabold text-main">같이 보기</h2>
+          <div class="inline-flex rounded-xl surface-elevated p-0.5" id="togetherFilterBar">
           <button type="button" data-together-filter="all" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition accent-bg">전체</button>
           <button type="button" data-together-filter="show" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-sub">시간표</button>
           <button type="button" data-together-filter="movie" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition text-sub">영화</button>
+          </div>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" id="refreshTogetherBtn" aria-label="새로고침" class="w-8 h-8 rounded-xl surface-elevated flex items-center justify-center text-sub hover:text-main transition">
@@ -534,9 +537,9 @@
         <i data-lucide="sparkles" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         <span class="text-[10px] sm:text-[11px] font-bold">특수관</span>
       </button>
-      <button type="button" data-main-tab="together" class="relative flex flex-col items-center justify-center gap-1 rounded-xl transition">
-        <i data-lucide="users" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-        <span class="text-[10px] sm:text-[11px] font-bold">같이 보기</span>
+      <button type="button" data-main-tab="together" class="relative flex flex-col items-center justify-center gap-0.5 sm:gap-1 px-0.5 rounded-xl transition">
+        <i data-lucide="users" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
+        <span id="navTogetherLabel" style="word-break: keep-all;" class="text-[9.5px] sm:text-[11px] font-bold leading-[1.15] tracking-tight text-center">같이 보기</span>
         <span id="navTogetherBadge" class="hidden absolute top-1.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full accent-bg text-[10px] font-extrabold items-center justify-center">0</span>
       </button>
       <button type="button" data-main-tab="my" class="relative flex flex-col items-center justify-center gap-1 rounded-xl transition">
@@ -920,6 +923,44 @@
 
     function isClubUnlocked() {
       return getStoredClubToken() === EXPECTED_CLUB_TOKEN_HASH;
+    }
+
+    const CLUB_TOGETHER_CIPHER = [77, 22, 60, 4, 93, 185, 81, 113, 185, 14, 75, 95, 30, 31, 244, 59, 224, 57, 226, 157, 219, 54, 176, 13, 30, 192, 60, 86, 189];
+    let _cachedClubTogetherLabel = '';
+    function getClubTogetherLabel() {
+      const tok = getStoredClubToken();
+      if (!tok || tok !== EXPECTED_CLUB_TOKEN_HASH) return '같이 볼래요';
+      if (_cachedClubTogetherLabel) return _cachedClubTogetherLabel;
+      try {
+        const maskHex = sha256HexSync('cinemagi_together_label::' + tok);
+        const out = new Uint8Array(CLUB_TOGETHER_CIPHER.length);
+        for (let i = 0; i < CLUB_TOGETHER_CIPHER.length; i++) {
+          out[i] = CLUB_TOGETHER_CIPHER[i] ^ parseInt(maskHex.slice(i * 2, i * 2 + 2), 16);
+        }
+        _cachedClubTogetherLabel = new TextDecoder().decode(out);
+        return _cachedClubTogetherLabel;
+      } catch (e) {
+        return '같이 볼래요';
+      }
+    }
+
+    const CLUB_TOGETHER_TAB_CIPHER = [69, 95, 168, 104, 72, 48, 186, 247, 129, 223, 242, 133, 4, 191, 177, 27, 73, 124, 155, 98, 100, 116, 14, 31, 3, 44];
+    let _cachedClubTogetherTabLabel = '';
+    function getClubTogetherTabLabel() {
+      const tok = getStoredClubToken();
+      if (!tok || tok !== EXPECTED_CLUB_TOKEN_HASH) return '같이 보기';
+      if (_cachedClubTogetherTabLabel) return _cachedClubTogetherTabLabel;
+      try {
+        const maskHex = sha256HexSync('cinemagi_together_tab::' + tok);
+        const out = new Uint8Array(CLUB_TOGETHER_TAB_CIPHER.length);
+        for (let i = 0; i < CLUB_TOGETHER_TAB_CIPHER.length; i++) {
+          out[i] = CLUB_TOGETHER_TAB_CIPHER[i] ^ parseInt(maskHex.slice(i * 2, i * 2 + 2), 16);
+        }
+        _cachedClubTogetherTabLabel = new TextDecoder().decode(out);
+        return _cachedClubTogetherTabLabel;
+      } catch (e) {
+        return '같이 보기';
+      }
     }
 
     let _currentOpenModalId = null;
@@ -7103,11 +7144,23 @@
       });
 
       document.querySelectorAll('[data-main-tab]').forEach((btn) => {
-        const isAct = btn.getAttribute('data-main-tab') === state.activeTab;
-        btn.className = `relative flex flex-col items-center justify-center gap-1 rounded-xl transition ${
+        const tabKey = btn.getAttribute('data-main-tab');
+        const isAct = tabKey === state.activeTab;
+        const gapCls = tabKey === 'together' ? 'gap-0.5 sm:gap-1 px-0.5' : 'gap-1';
+        btn.className = `relative flex flex-col items-center justify-center ${gapCls} rounded-xl transition ${
           isAct ? 'accent-solid-text surface-elevated' : 'text-sub hover:text-main'
         }`;
       });
+
+      const navTgLbl = document.getElementById('navTogetherLabel');
+      if (navTgLbl) {
+        const rawTabLbl = getClubTogetherTabLabel();
+        navTgLbl.textContent = rawTabLbl.replace(/ 같이 보기$/, ' 같이\u00A0보기');
+      }
+      const tgTitleEl = document.getElementById('togetherViewTitle');
+      if (tgTitleEl) {
+        tgTitleEl.textContent = getClubTogetherTabLabel();
+      }
 
       const tgBadge = document.getElementById('navTogetherBadge');
       if (tgBadge) {
@@ -8574,6 +8627,8 @@
     }
 
     function renderTogetherView() {
+      const tgTitleEl = document.getElementById('togetherViewTitle');
+      if (tgTitleEl) tgTitleEl.textContent = getClubTogetherTabLabel();
 
       document.querySelectorAll('#togetherFilterBar [data-together-filter]').forEach((btn) => {
         const act = btn.getAttribute('data-together-filter') === state.togetherFilter;
@@ -8599,7 +8654,7 @@
       if (list.length === 0) {
         box.innerHTML = `
           <div class="p-10 rounded-2xl surface-card text-center text-xs text-sub">
-            ${TOGETHER_STATE.loading ? '불러오는 중...' : '아직 같이 볼래요로 체크된 항목이 없습니다.'}
+            ${TOGETHER_STATE.loading ? '불러오는 중...' : `아직 '${escapeHtml(getClubTogetherLabel())}'로 체크된 항목이 없습니다.`}
           </div>
         `;
         return;
@@ -8633,10 +8688,10 @@
                     <div class="text-xs text-sub">${escapeHtml(it.theaterName)}${it.district ? ` (${escapeHtml(it.district)})` : ''} · ${escapeHtml(it.hall || '일반관')}</div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-action="toggle-together-key" data-together-key="${escapeHtml(it.key)}" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ${
+                    <button type="button" data-action="toggle-together-key" data-together-key="${escapeHtml(it.key)}" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap transition ${
                       mine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'
                     }">
-                      ${mine ? '참여 중 ✓' : '🙋 같이 볼래요'}
+                      ${mine ? '참여 중 ✓' : `🙋 ${escapeHtml(getClubTogetherLabel())}`}
                     </button>
                     <a href="${escapeHtml(bookUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-extrabold">예매</a>
                   </div>
@@ -8665,10 +8720,10 @@
                     ${matchedMv ? `<button type="button" data-action="jump-movie-schedule" data-movie-id="${escapeHtml(matchedMv.id)}" class="text-[11px] accent-text font-bold hover:underline mt-0.5 block">시간표 보기 ›</button>` : ''}
                   </div>
                 </div>
-                <button type="button" data-action="toggle-together-key" data-together-key="${escapeHtml(it.key)}" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold shrink-0 transition ${
+                <button type="button" data-action="toggle-together-key" data-together-key="${escapeHtml(it.key)}" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
                   mine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'
                 }">
-                  ${mine ? '참여 중 ✓' : '🙋 같이 볼래요'}
+                  ${mine ? '참여 중 ✓' : `🙋 ${escapeHtml(getClubTogetherLabel())}`}
                 </button>
               </div>
               <div class="pt-2 border-t border-subtle flex items-center justify-between">
@@ -8984,25 +9039,25 @@
             const tgUsers = getTogetherUsers(makeTogetherMovieKey(m.title));
             const tgMine = tgUsers.includes(getMyVoterTag());
             return `
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <button type="button" data-action="toggle-together-movie" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-3 rounded-xl border font-extrabold flex items-center justify-center gap-1 ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
-                  <span>${tgMine ? '🙋 참여 중 ✓' : '🙋 같이 볼래요'}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}</span>
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                <button type="button" data-action="toggle-together-movie" data-movie-id="${escapeHtml(m.id)}" class="col-span-2 sm:col-span-2 py-2.5 px-3 rounded-xl border font-extrabold whitespace-nowrap flex items-center justify-center gap-1 ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
+                  <span>${tgMine ? '🙋 참여 중 ✓' : `🙋 ${escapeHtml(getClubTogetherLabel())}`}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}</span>
                 </button>
-                <button type="button" data-action="toggle-like-movie-modal" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 ${isLiked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
+                <button type="button" data-action="toggle-like-movie-modal" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-2.5 rounded-xl border font-bold whitespace-nowrap flex items-center justify-center gap-1.5 ${isLiked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'}">
                   <i data-lucide="heart" class="w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}"></i>
                   <span>${isLiked ? '찜함' : '찜하기'}</span>
                 </button>
-                <button type="button" data-action="edit-watched" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 ${watchedObj ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400' : 'surface-elevated text-main'}">
+                <button type="button" data-action="edit-watched" data-movie-id="${escapeHtml(m.id)}" class="py-2.5 px-2.5 rounded-xl border font-bold whitespace-nowrap flex items-center justify-center gap-1.5 ${watchedObj ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400' : 'surface-elevated text-main'}">
                   <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
                   <span>${watchedObj ? `관람 ★${watchedObj.rating}` : '관람 기록'}</span>
                 </button>
-                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl surface-elevated text-main font-bold flex items-center justify-center gap-1.5">
+                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="py-2.5 px-2.5 rounded-xl surface-elevated text-main font-bold whitespace-nowrap flex items-center justify-center gap-1.5">
                   <i data-lucide="play-circle" class="w-3.5 h-3.5 accent-solid-text"></i>
                   <span>예고편 ↗</span>
                 </a>
-                <div class="flex gap-1 col-span-2 sm:col-span-1">
-                  <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-2 rounded-xl surface-elevated text-sub hover:text-main font-bold text-center">네이버</a>
-                  <a href="${watchaUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-2 rounded-xl surface-elevated text-sub hover:text-main font-bold text-center">왓챠</a>
+                <div class="flex gap-1 col-span-1">
+                  <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-2 rounded-xl surface-elevated text-sub hover:text-main font-bold whitespace-nowrap text-center">네이버</a>
+                  <a href="${watchaUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-2 rounded-xl surface-elevated text-sub hover:text-main font-bold whitespace-nowrap text-center">왓챠</a>
                 </div>
               </div>
             `;
@@ -9227,14 +9282,14 @@
           const tgUsers = getTogetherUsers(makeTogetherShowKey(s, mv));
           const tgMine = tgUsers.includes(getMyVoterTag());
           return `
-            <div class="flex items-center gap-2">
-              <button type="button" data-action="toggle-together-showtime" data-show-id="${escapeHtml(s.id)}" class="px-3.5 py-2.5 rounded-xl border ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-extrabold">
-                ${tgMine ? '🙋 참여 중 ✓' : '🙋 같이 볼래요'}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-action="toggle-together-showtime" data-show-id="${escapeHtml(s.id)}" class="px-3.5 py-2.5 rounded-xl border whitespace-nowrap ${tgMine ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-extrabold">
+                ${tgMine ? '🙋 참여 중 ✓' : `🙋 ${escapeHtml(getClubTogetherLabel())}`}${tgUsers.length > 0 ? ` (${tgUsers.length}명)` : ''}
               </button>
-              <button type="button" data-action="toggle-like-showtime-modal" data-show-id="${escapeHtml(s.id)}" class="px-3 py-2.5 rounded-xl border ${liked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-bold">
+              <button type="button" data-action="toggle-like-showtime-modal" data-show-id="${escapeHtml(s.id)}" class="px-3 py-2.5 rounded-xl border whitespace-nowrap ${liked ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main'} text-xs font-bold">
                 ${liked ? '♥ 찜됨' : '♡ 찜'}
               </button>
-              <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-3 rounded-xl accent-bg font-extrabold text-xs text-center">
+              <a href="${escapeHtml(sanitizeBookingUrl(th?.url))}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[84px] py-2.5 px-3 rounded-xl accent-bg font-extrabold whitespace-nowrap text-xs text-center">
                 예매 ↗
               </a>
             </div>
@@ -10745,6 +10800,10 @@
         try {
           localStorage.removeItem(CLUB_GATE_STORAGE_KEY);
         } catch (e) {}
+        const navTgLbl = document.getElementById('navTogetherLabel');
+        if (navTgLbl) navTgLbl.textContent = '같이 보기';
+        const tgTitleEl = document.getElementById('togetherViewTitle');
+        if (tgTitleEl) tgTitleEl.textContent = '같이 보기';
         closeAllModals();
         if (gateOverlay) {
           gateOverlay.classList.remove('hidden');
