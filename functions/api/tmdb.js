@@ -1,13 +1,10 @@
 /**
  * 무비막이 — TMDB 실시간 중계 함수 (Cloudflare Pages Functions)
  * 경로: /api/tmdb?path=movie/now_playing&page=1
- *
- * Cloudflare Pages 설정 > Environment variables 에
- * TMDB_API_KEY 값을 등록하면 API 키 노출 없이 포스터·줄거리·감독·출연진을 불러옵니다.
  */
 
 const ALLOWED_PATH_RE = /^(movie\/(now_playing|upcoming|\d+)|search\/movie)$/;
-const CACHE_TTL_SECONDS = 1800; // 30분 캐싱
+const CACHE_TTL_SECONDS = 1800;
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -28,8 +25,7 @@ export async function onRequestGet(context) {
     return jsonResponse(
       {
         ok: false,
-        error: 'TMDB_API_KEY 환경변수가 설정되지 않았습니다.',
-        hint: 'Cloudflare Pages > Settings > Environment variables에 TMDB_API_KEY를 추가한 뒤 재배포해 주세요.'
+        error: 'TMDB_API_KEY 환경변수가 설정되지 않았습니다.'
       },
       500
     );
@@ -42,7 +38,6 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, error: '허용되지 않은 TMDB 요청 경로입니다.' }, 400);
   }
 
-  // Cloudflare Edge Cache 확인
   const cache = caches.default;
   const cacheKey = new Request(reqUrl.toString(), { method: 'GET' });
   const cached = await cache.match(cacheKey);
@@ -50,7 +45,6 @@ export async function onRequestGet(context) {
     return cached;
   }
 
-  // TMDB 공식 API URL 조립
   const upstream = new URL(`https://api.themoviedb.org/3/${path}`);
   upstream.searchParams.set('api_key', apiKey);
   upstream.searchParams.set('language', 'ko-KR');

@@ -1,24 +1,20 @@
 /**
- * 무비막이 — 서울권 실시간 상영시간표·잔여 좌석 중계 함수 (Cloudflare Pages Functions)
+ * 무비막이 — 서울권 실시간 상영시간표·롯데시네마 잔여 좌석 중계 함수 (Cloudflare Pages Functions)
  * 경로: /api/showtimes?date=YYYY-MM-DD
- *
- * 데이터 출처:
- * - 롯데시네마 공식 LCWS JSON API (서울 전 지점 + 실시간 잔여 좌석)
- * - 메가박스 공식 지점 시간표 JSON API (서울 15개 지점 + 실시간 잔여 좌석)
- * - Cloudflare Edge Cache 3분(180초) 캐싱 + 무료 플랜 50 subrequest 한도 준수
  */
 
-const CACHE_TTL_SECONDS = 180; // 3분 캐싱
+const CACHE_TTL_SECONDS = 180;
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const LOTTE_API_URL = 'https://www.lottecinema.co.kr/LCWS/Ticketing/TicketingData.aspx';
 const MEGABOX_API_URL = 'https://www.megabox.co.kr/on/oh/ohc/Brch/schedulePage.do';
 
-// index.html DEFAULT_THEATERS ID 매핑 (권역·자치구·좌표 자동 연동)
+// 서울 롯데시네마 22개 전 지점 매핑 (도곡 1023, 신대방 1024, 중랑 9083 포함)
 const LOTTE_CINEMA_MAP = {
   '1001': { id: 's08', name: '롯데시네마 에비뉴엘(명동)', district: '중구', zone: '도심·용산권' },
   '1014': { id: 's13', name: '롯데시네마 용산', district: '용산구', zone: '도심·용산권' },
+  '1023': { id: 's18', name: '롯데시네마 도곡', district: '강남구', zone: '강남·동남권' },
   '1016': { id: 's22', name: '롯데시네마 월드타워', district: '송파구', zone: '강남·동남권' },
   '9010': { id: 's26', name: '롯데시네마 강동', district: '강동구', zone: '강남·동남권' },
   '1005': { id: 's30', name: '롯데시네마 홍대입구', district: '마포구', zone: '홍대·서북권' },
@@ -29,15 +25,31 @@ const LOTTE_CINEMA_MAP = {
   '1017': { id: 's50', name: '롯데시네마 독산', district: '금천구', zone: '영등포·서남권' },
   '1009': { id: 's51', name: '롯데시네마 김포공항', district: '강서구', zone: '영등포·서남권' },
   '1018': { id: 's52', name: '롯데시네마 가양', district: '강서구', zone: '영등포·서남권' },
+  '1024': { id: 's60', name: '롯데시네마 신대방(구로디지털역)', district: '동작구', zone: '영등포·서남권' },
   '1012': { id: 's61', name: '롯데시네마 서울대입구', district: '관악구', zone: '영등포·서남권' },
   '1007': { id: 's62', name: '롯데시네마 신림', district: '관악구', zone: '영등포·서남권' },
   '1004': { id: 's66', name: '롯데시네마 건대입구', district: '광진구', zone: '왕십리·동북권' },
   '1008': { id: 's70', name: '롯데시네마 청량리', district: '동대문구', zone: '왕십리·동북권' },
+  '9083': { id: 's72', name: '롯데시네마 중랑', district: '중랑구', zone: '왕십리·동북권' },
   '1022': { id: 's78', name: '롯데시네마 수유', district: '강북구', zone: '왕십리·동북권' },
   '1003': { id: 's81', name: '롯데시네마 노원', district: '노원구', zone: '왕십리·동북권' },
   '1019': { id: 's82', name: '롯데시네마 수락산', district: '노원구', zone: '왕십리·동북권' }
 };
 
+function normBranchKey(raw) {
+  return String(raw || '')
+    .replace(/^(롯데시네마|메가박스|CGV)\s*/i, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+const LOTTE_NAME_FALLBACK = Object.values(LOTTE_CINEMA_MAP).reduce((acc, item) => {
+  acc[normBranchKey(item.name)] = item;
+  return acc;
+}, {});
+
+// 서울 메가박스 지점 목록 (구의이스트폴 0090 포함 + 동적 지점 탐색 연동)
 const MEGABOX_SEOUL_BRANCHES = [
   { brchNo: '1351', id: 's17', name: '메가박스 코엑스', district: '강남구', zone: '강남·동남권' },
   { brchNo: '1372', id: 's20', name: '메가박스 강남', district: '서초구', zone: '강남·동남권' },
@@ -52,9 +64,32 @@ const MEGABOX_SEOUL_BRANCHES = [
   { brchNo: '1571', id: 's55', name: '메가박스 화곡', district: '강서구', zone: '영등포·서남권' },
   { brchNo: '1581', id: 's56', name: '메가박스 목동', district: '양천구', zone: '영등포·서남권' },
   { brchNo: '1561', id: 's58', name: '메가박스 이수', district: '동작구', zone: '영등포·서남권' },
+  { brchNo: '0090', id: 's67', name: '메가박스 구의이스트폴', district: '광진구', zone: '왕십리·동북권' },
   { brchNo: '1431', id: 's68', name: '메가박스 군자', district: '광진구', zone: '왕십리·동북권' },
   { brchNo: '1311', id: 's73', name: '메가박스 상봉', district: '중랑구', zone: '왕십리·동북권' }
 ];
+
+const MEGABOX_NAME_META = {
+  코엑스: { id: 's17', name: '메가박스 코엑스', district: '강남구', zone: '강남·동남권' },
+  강남: { id: 's20', name: '메가박스 강남', district: '서초구', zone: '강남·동남권' },
+  센트럴: { id: 's21', name: '메가박스 센트럴', district: '서초구', zone: '강남·동남권' },
+  송파파크하비오: { id: 's23', name: '메가박스 송파파크하비오', district: '송파구', zone: '강남·동남권' },
+  강동: { id: 's27', name: '메가박스 강동', district: '강동구', zone: '강남·동남권' },
+  동대문: { id: 's09', name: '메가박스 동대문', district: '중구', zone: '도심·용산권' },
+  홍대: { id: 's31', name: '메가박스 홍대', district: '마포구', zone: '홍대·서북권' },
+  상암월드컵경기장: { id: 's32', name: '메가박스 상암월드컵경기장', district: '마포구', zone: '홍대·서북권' },
+  신촌: { id: 's36', name: '메가박스 신촌', district: '서대문구', zone: '홍대·서북권' },
+  마곡: { id: 's54', name: '메가박스 마곡', district: '강서구', zone: '영등포·서남권' },
+  화곡: { id: 's55', name: '메가박스 화곡', district: '강서구', zone: '영등포·서남권' },
+  목동: { id: 's56', name: '메가박스 목동', district: '양천구', zone: '영등포·서남권' },
+  더부티크목동현대백화점: { id: 's57', name: '메가박스 더 부티크 목동현대백화점', district: '양천구', zone: '영등포·서남권' },
+  목동현대백화점: { id: 's57', name: '메가박스 더 부티크 목동현대백화점', district: '양천구', zone: '영등포·서남권' },
+  이수: { id: 's58', name: '메가박스 이수', district: '동작구', zone: '영등포·서남권' },
+  아트나인: { id: 's59', name: '아트나인', district: '동작구', zone: '영등포·서남권' },
+  구의이스트폴: { id: 's67', name: '메가박스 구의이스트폴', district: '광진구', zone: '왕십리·동북권' },
+  군자: { id: 's68', name: '메가박스 군자', district: '광진구', zone: '왕십리·동북권' },
+  상봉: { id: 's73', name: '메가박스 상봉', district: '중랑구', zone: '왕십리·동북권' }
+};
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -80,9 +115,11 @@ function getKstHhmm() {
   return `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
 }
 
-function timeToMinutes(hhmm) {
+// 00:00~05:59 시작 회차는 자정 넘긴 심야(익일 새벽, +1440분)로 계산해 조조 오분류 차단
+function effectiveMinutes(hhmm) {
   const [h, m] = String(hhmm || '00:00').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
+  const raw = (h || 0) * 60 + (m || 0);
+  return (h || 0) < 6 ? raw + 1440 : raw;
 }
 
 function normalizeTime(raw) {
@@ -91,6 +128,19 @@ function normalizeTime(raw) {
   if (m) return `${String(m[1]).padStart(2, '0')}:${m[2]}`;
   if (/^\d{4}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
   return '';
+}
+
+function cleanMovieTitle(raw) {
+  let t = String(raw || '').trim();
+  if (t.includes(';')) {
+    const parts = t.split(';');
+    t = parts[parts.length - 1].trim();
+  }
+  t = t
+    .replace(/^\[(무대인사|GV|자막|더빙|단독|특가|재개봉|기획전|스페셜|시사회|라이브뷰잉)[^\]]*\]\s*/gi, '')
+    .replace(/\s*\[(무대인사|GV|자막|더빙|단독|특가|재개봉|기획전|스페셜|시사회)\]\s*$/gi, '')
+    .trim();
+  return t;
 }
 
 function detectFormat(screenName, extraText = '') {
@@ -106,7 +156,7 @@ function detectFormat(screenName, extraText = '') {
   if (s.includes('샤롯데') || s.includes('부티크') || s.includes('씨네컴포트') || s.includes('리클라이너') || s.includes('스위트')) {
     return { format: '프리미엄관', isSpecial: true };
   }
-  if (s.includes('아르떼') || s.includes('아트하우스') || s.includes('필름소사이어티')) {
+  if (s.includes('아르떼') || s.includes('아트하우스') || s.includes('필름소사이어티') || s.includes('아트나인')) {
     return { format: '아트하우스·독립영화관', isSpecial: true };
   }
   return { format: '2D', isSpecial: false };
@@ -153,10 +203,9 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
   });
 
   const allCinemas = pageData?.Cinemas?.Cinemas?.Items || [];
-  // DetailDivisionCode '0001' = 서울, DivisionCode 1 = 일반 극장
   const seoulCinemas = allCinemas
     .filter((c) => String(c.DetailDivisionCode) === '0001' && String(c.DivisionCode) === '1')
-    .slice(0, 24);
+    .slice(0, 25);
 
   const theaters = [];
   const showtimes = [];
@@ -164,13 +213,14 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
   const results = await Promise.all(
     seoulCinemas.map(async (c) => {
       const cid = String(c.CinemaID);
-      const mapped = LOTTE_CINEMA_MAP[cid];
+      const rawKrName = String(c.CinemaNameKR || '').trim();
+      const mapped = LOTTE_CINEMA_MAP[cid] || LOTTE_NAME_FALLBACK[normBranchKey(rawKrName)];
       const district = mapped?.district || inferDistrictFromAddress(c.CinemaAddrSummary);
       const zone = mapped?.zone || inferZoneFromDistrict(district);
       const theaterId = mapped?.id || `lotte_${cid}`;
-      const theaterName = mapped?.name || `롯데시네마 ${String(c.CinemaNameKR || '').trim()}`;
+      const theaterName = mapped?.name || `롯데시네마 ${rawKrName}`;
 
-      theaters.push({
+      const thEntry = {
         id: theaterId,
         name: theaterName,
         brand: '롯데시네마',
@@ -178,10 +228,11 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
         district,
         zone,
         address: String(c.CinemaAddrSummary || `서울 ${district}`),
-        lat: Number(c.Latitude) || 37.5665,
-        lng: Number(c.Longitude) || 126.978,
-        url: `https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=1&cinemaID=${cid}`
-      });
+        url: `https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=${cid}`
+      };
+      if (Number(c.Latitude) > 30) thEntry.lat = Number(c.Latitude);
+      if (Number(c.Longitude) > 120) thEntry.lng = Number(c.Longitude);
+      theaters.push(thEntry);
 
       try {
         const compositeId = `${c.DivisionCode}|${c.DetailDivisionCode}|${cid}`;
@@ -198,7 +249,7 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
         const items = seqData?.PlaySeqs?.Items || [];
         return items
           .map((it, idx) => {
-            const title = String(it.MovieNameKR || '').trim();
+            const title = cleanMovieTitle(it.MovieNameKR);
             const startTime = normalizeTime(it.StartTime);
             if (!title || !startTime) return null;
 
@@ -207,10 +258,10 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
               screenNm,
               `${it.ScreenDivisionNameKR || ''} ${it.AccompanyTypeNameKR || ''} ${it.FilmNameKR || ''}`
             );
-            const mins = timeToMinutes(startTime);
+            const mins = effectiveMinutes(startTime);
             const groupNm = String(it.SequenceNoGroupNameKR || '');
-            const isEarly = groupNm.includes('조조') || mins < 10 * 60 + 30;
             const isLate = groupNm.includes('심야') || mins >= 22 * 60;
+            const isEarly = !isLate && (groupNm.includes('조조') || (mins >= 360 && mins < 10 * 60 + 30));
             const tags = [];
             if (isEarly) tags.push('조조');
             if (isLate) tags.push('심야');
@@ -231,7 +282,7 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
               isSpecial,
               tags,
               cheap: isEarly || isLate,
-              seatsLeft: Number.isFinite(seatsLeft) ? seatsLeft : null,
+              seatsLeft: Number.isFinite(seatsLeft) && seatsLeft >= 0 ? seatsLeft : null,
               seatsTotal: Number.isFinite(seatsTotal) && seatsTotal > 0 ? seatsTotal : null,
               checkedAt
             };
@@ -247,17 +298,58 @@ async function fetchLotteSeoulShowtimes(dateYmd, checkedAt) {
   return { theaters, showtimes };
 }
 
-async function fetchMegaboxSeoulShowtimes(dateYmd, checkedAt) {
+async function fetchMegaboxSeoulShowtimes(dateYmd) {
   const playDe = dateYmd.replace(/-/g, '');
+  const branchMap = new Map(MEGABOX_SEOUL_BRANCHES.map((b) => [b.brchNo, b]));
+
+  // 동적 지점 목록 조회 시도 (더 부티크 목동현대백화점 등 누락 지점 자동 보완)
+  try {
+    const initBody = new URLSearchParams({
+      masterType: 'brch',
+      detailType: 'area',
+      areaCd: '10',
+      firstAt: 'Y',
+      playDe
+    }).toString();
+    const initResp = await fetch(MEGABOX_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'User-Agent': BROWSER_UA,
+        Referer: 'https://www.megabox.co.kr/theater/time',
+        Origin: 'https://www.megabox.co.kr'
+      },
+      body: initBody
+    });
+    if (initResp.ok) {
+      const initJson = await initResp.json();
+      const areaBranches = initJson?.megaMap?.areaBrchList || [];
+      areaBranches.forEach((ab) => {
+        if (String(ab.areaCd || '10') !== '10') return;
+        const bNo = String(ab.brchNo || '').trim();
+        const bNm = String(ab.brchNm || '').trim();
+        if (!bNo || !bNm || branchMap.has(bNo)) return;
+        const key = normBranchKey(bNm);
+        const meta = MEGABOX_NAME_META[key];
+        if (meta) {
+          branchMap.set(bNo, { brchNo: bNo, ...meta });
+        }
+      });
+    }
+  } catch {
+    // 정적 16개 지점 목록으로 계속 진행
+  }
+
+  const branches = Array.from(branchMap.values()).slice(0, 18);
   const theaters = [];
   const showtimes = [];
 
   const results = await Promise.all(
-    MEGABOX_SEOUL_BRANCHES.map(async (b) => {
+    branches.map(async (b) => {
       theaters.push({
         id: b.id,
         name: b.name,
-        brand: '메가박스',
+        brand: b.id === 's59' ? '독립·기타' : '메가박스',
         region: '서울',
         district: b.district,
         zone: b.zone,
@@ -268,7 +360,10 @@ async function fetchMegaboxSeoulShowtimes(dateYmd, checkedAt) {
         const body = new URLSearchParams({
           brchNo: b.brchNo,
           playDe,
-          brchNo1: b.brchNo
+          brchNo1: b.brchNo,
+          masterType: 'brch',
+          detailType: 'area',
+          firstAt: 'N'
         }).toString();
 
         const resp = await fetch(MEGABOX_API_URL, {
@@ -287,29 +382,23 @@ async function fetchMegaboxSeoulShowtimes(dateYmd, checkedAt) {
 
         return rows
           .map((r, idx) => {
-            let title = String(r.movieNm || '').trim();
-            if (title.includes(';')) {
-              const parts = title.split(';');
-              title = parts[parts.length - 1].trim();
-            }
+            const title = cleanMovieTitle(r.movieNm || r.rpstMovieNm);
             const startTime = normalizeTime(r.playStartTime);
             if (!title || !startTime) return null;
 
             const screenNm = String(r.theabExpoNm || '일반관').trim();
             const { format, isSpecial } = detectFormat(screenNm, r.playKindNm || '');
-            const mins = timeToMinutes(startTime);
+            const mins = effectiveMinutes(startTime);
             const tyNm = String(r.playTyCdNm || '');
-            const isEarly = tyNm.includes('조조') || mins < 10 * 60 + 30;
             const isLate = tyNm.includes('심야') || mins >= 22 * 60;
+            const isEarly = !isLate && (tyNm.includes('조조') || (mins >= 360 && mins < 10 * 60 + 30));
             const tags = [];
             if (isEarly) tags.push('조조');
             if (isLate) tags.push('심야');
 
-            const seatsTotal = Number(r.totSeatCnt);
-            const seatsLeft = Number(r.restSeatCnt);
-
+            // 잔여 좌석은 롯데시네마 전용 정책에 따라 타 브랜드는 null 유지
             return {
-              id: `${dateYmd}_${b.id}_${r.playSchdlNo || idx}`,
+              id: `${dateYmd}_${b.id}_${r.playSchdlNo || idx}_${startTime}`,
               date: dateYmd,
               theaterId: b.id,
               theaterName: b.name,
@@ -321,9 +410,9 @@ async function fetchMegaboxSeoulShowtimes(dateYmd, checkedAt) {
               isSpecial,
               tags,
               cheap: isEarly || isLate,
-              seatsLeft: Number.isFinite(seatsLeft) ? seatsLeft : null,
-              seatsTotal: Number.isFinite(seatsTotal) && seatsTotal > 0 ? seatsTotal : null,
-              checkedAt
+              seatsLeft: null,
+              seatsTotal: null,
+              checkedAt: null
             };
           })
           .filter(Boolean);
@@ -337,6 +426,37 @@ async function fetchMegaboxSeoulShowtimes(dateYmd, checkedAt) {
   return { theaters, showtimes };
 }
 
+function buildMoviesListFromShowtimes(showtimes, dateParam) {
+  const movieMap = new Map();
+  showtimes.forEach((s) => {
+    if (!s.movieTitle) return;
+    if (!movieMap.has(s.movieId)) {
+      movieMap.set(s.movieId, {
+        id: s.movieId,
+        title: s.movieTitle,
+        status: 'now',
+        releaseDate: dateParam,
+        genres: ['상영작'],
+        director: '',
+        cast: '',
+        runtime: 115,
+        ageRating: '12세',
+        bookingRate: 0,
+        score: 0,
+        formats: new Set(['2D']),
+        tagline: ''
+      });
+    }
+    if (s.format) {
+      movieMap.get(s.movieId).formats.add(s.format);
+    }
+  });
+  return Array.from(movieMap.values()).map((m) => ({
+    ...m,
+    formats: Array.from(m.formats)
+  }));
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const reqUrl = new URL(request.url);
@@ -346,52 +466,69 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, error: '날짜 형식은 YYYY-MM-DD 이어야 합니다.' }, 400);
   }
 
-  // 1) Cloudflare Edge Cache 확인 (3분 캐싱)
+  const normalizedCacheUrl = new URL(reqUrl.origin + reqUrl.pathname);
+  normalizedCacheUrl.searchParams.set('date', dateParam);
+
   const cache = caches.default;
-  const cacheKey = new Request(reqUrl.toString(), { method: 'GET' });
+  const cacheKey = new Request(normalizedCacheUrl.toString(), { method: 'GET' });
   const cached = await cache.match(cacheKey);
   if (cached) {
     return cached;
   }
 
-  // 2) 선택 환경변수 SHOWTIMES_JSON_URL이 설정된 경우 외부 JSON 피드 중계
-  if (env.SHOWTIMES_JSON_URL && /^https:\/\//i.test(env.SHOWTIMES_JSON_URL)) {
-    try {
-      const feedResp = await fetch(env.SHOWTIMES_JSON_URL, { cache: 'no-cache' });
-      if (feedResp.ok) {
-        const feedData = await feedResp.json();
-        const out = jsonResponse(feedData, 200, {
-          'Cache-Control': `public, max-age=${CACHE_TTL_SECONDS}`
-        });
-        context.waitUntil(cache.put(cacheKey, out.clone()));
-        return out;
-      }
-    } catch {
-      // 외부 피드 실패 시 실시간 극장 API 조회로 폴백
-    }
-  }
-
   const checkedAt = getKstHhmm();
   const diagnostics = {
     lotte: { ok: false, showtimes: 0, error: '' },
-    staticFeed: { ok: false, cgv: 0, megabox: 0, updatedAt: '', error: '' },
+    staticFeed: { ok: false, cgv: 0, megabox: 0, indep: 0, updatedAt: '', error: '' },
     megaboxLiveFallback: { ok: false, showtimes: 0, error: '' }
   };
 
-  // 정적 파일(/data/showtimes.json: GitHub Actions 하루 2회 수집 CGV·메가박스) + 롯데시네마 실시간 병렬 조회
-  async function loadStaticFeedForDate() {
+  async function loadFeedForDate() {
+    // 1) 외부 SHOWTIMES_JSON_URL이 지정된 경우 (단일 날짜 및 dates[dateParam] 구조 모두 호환)
+    if (env.SHOWTIMES_JSON_URL && /^https:\/\//i.test(env.SHOWTIMES_JSON_URL)) {
+      try {
+        const feedResp = await fetch(env.SHOWTIMES_JSON_URL, { cache: 'no-cache' });
+        if (feedResp.ok) {
+          const feedJson = await feedResp.json();
+          if (feedJson?.dates?.[dateParam]) {
+            const d = feedJson.dates[dateParam];
+            return {
+              updatedAt: feedJson.updatedAt || '',
+              theaters: d.theaters || [],
+              showtimes: d.showtimes || []
+            };
+          }
+          if (Array.isArray(feedJson?.showtimes)) {
+            const filtered = feedJson.showtimes.filter((s) => !s.date || s.date === dateParam);
+            return {
+              updatedAt: feedJson.generatedAt || feedJson.updatedAt || '',
+              theaters: feedJson.theaters || [],
+              showtimes: filtered
+            };
+          }
+        }
+      } catch {
+        // 정적 에셋 또는 실시간 조회로 폴백
+      }
+    }
+
+    // 2) 정적 파일(/data/showtimes.json) 조회
     if (!env.ASSETS) return null;
     const assetResp = await env.ASSETS.fetch(new URL('/data/showtimes.json', request.url));
     if (!assetResp.ok) return null;
     const json = await assetResp.json();
     const day = json?.dates?.[dateParam];
     if (!day || !Array.isArray(day.showtimes)) return null;
-    return { updatedAt: json.updatedAt || '', theaters: day.theaters || [], showtimes: day.showtimes || [] };
+    return {
+      updatedAt: json.updatedAt || '',
+      theaters: day.theaters || [],
+      showtimes: day.showtimes || []
+    };
   }
 
   const [lotteRes, staticRes] = await Promise.allSettled([
     fetchLotteSeoulShowtimes(dateParam, checkedAt),
-    loadStaticFeedForDate()
+    loadFeedForDate()
   ]);
 
   const theaterMap = new Map();
@@ -406,24 +543,39 @@ export async function onRequestGet(context) {
     diagnostics.lotte.error = String(lotteRes.reason?.message || lotteRes.reason || '조회 실패');
   }
 
-  let hasStaticFeed = false;
+  let hasMegaboxInStatic = false;
   if (staticRes.status === 'fulfilled' && staticRes.value && staticRes.value.showtimes.length > 0) {
-    hasStaticFeed = true;
     const sf = staticRes.value;
+    // 정적 피드에 혹시 롯데시네마가 섞여 있더라도 실시간 롯데 데이터를 우선 사용
+    const nonLotteShows = sf.showtimes
+      .filter((s) => !String(s.theaterName || '').includes('롯데시네마'))
+      .map((s) => ({
+        ...s,
+        seatsLeft: null,
+        seatsTotal: null,
+        checkedAt: null
+      }));
     diagnostics.staticFeed.ok = true;
     diagnostics.staticFeed.updatedAt = sf.updatedAt;
-    diagnostics.staticFeed.cgv = sf.showtimes.filter((s) => String(s.theaterName || '').includes('CGV')).length;
-    diagnostics.staticFeed.megabox = sf.showtimes.filter((s) => String(s.theaterName || '').includes('메가박스')).length;
-    sf.theaters.forEach((t) => theaterMap.set(t.id, t));
-    showtimes.push(...sf.showtimes);
+    diagnostics.staticFeed.cgv = nonLotteShows.filter((s) => String(s.theaterName || '').includes('CGV')).length;
+    diagnostics.staticFeed.megabox = nonLotteShows.filter((s) => String(s.theaterName || '').includes('메가박스')).length;
+    diagnostics.staticFeed.indep =
+      nonLotteShows.length - diagnostics.staticFeed.cgv - diagnostics.staticFeed.megabox;
+    hasMegaboxInStatic = diagnostics.staticFeed.megabox > 0;
+
+    sf.theaters.forEach((t) => {
+      if (t && t.id && t.brand !== '롯데시네마') {
+        theaterMap.set(t.id, t);
+      }
+    });
+    showtimes.push(...nonLotteShows);
   } else if (staticRes.status === 'rejected') {
     diagnostics.staticFeed.error = String(staticRes.reason?.message || staticRes.reason || '읽기 실패');
   }
 
-  // data/showtimes.json이 아직 없거나 해당 날짜 데이터가 없으면 메가박스 실시간 폴백
-  if (!hasStaticFeed) {
+  if (!hasMegaboxInStatic) {
     try {
-      const megaVal = await fetchMegaboxSeoulShowtimes(dateParam, checkedAt);
+      const megaVal = await fetchMegaboxSeoulShowtimes(dateParam);
       diagnostics.megaboxLiveFallback.ok = true;
       diagnostics.megaboxLiveFallback.showtimes = megaVal.showtimes.length;
       megaVal.theaters.forEach((t) => theaterMap.set(t.id, t));
@@ -435,12 +587,17 @@ export async function onRequestGet(context) {
 
   const theaters = Array.from(theaterMap.values());
 
-  if (showtimes.length === 0 && !diagnostics.lotte.ok && !diagnostics.staticFeed.ok && !diagnostics.megaboxLiveFallback.ok) {
+  if (
+    showtimes.length === 0 &&
+    !diagnostics.lotte.ok &&
+    !diagnostics.staticFeed.ok &&
+    !diagnostics.megaboxLiveFallback.ok
+  ) {
     return jsonResponse(
       {
         ok: false,
         date: dateParam,
-        error: `극장 시간표 응답 실패 (롯데: ${diagnostics.lotte.error} / 메가박스: ${diagnostics.megaboxLiveFallback.error})`,
+        error: '상영시간표 서버 응답을 가져오지 못했습니다.',
         diagnostics,
         showtimes: []
       },
@@ -448,35 +605,14 @@ export async function onRequestGet(context) {
     );
   }
 
-  const movieMap = new Map();
-  showtimes.forEach((s) => {
-    if (s.movieTitle && !movieMap.has(s.movieId)) {
-      movieMap.set(s.movieId, {
-        id: s.movieId,
-        title: s.movieTitle,
-        status: 'now',
-        releaseDate: dateParam,
-        genres: ['상영작'],
-        director: '실시간 극장 연동',
-        cast: '',
-        runtime: 115,
-        ageRating: '12세',
-        bookingRate: 0,
-        score: 0,
-        formats: ['2D'],
-        tagline: `${s.movieTitle} 서울 극장 실시간 상영작`
-      });
-    }
-  });
-
   const payload = {
     ok: true,
     date: dateParam,
     generatedAt: new Date().toISOString(),
-    source: hasStaticFeed ? 'LOTTE_LIVE+CGV_MEGABOX_STATIC' : 'LOTTE+MEGABOX',
+    source: diagnostics.staticFeed.ok ? 'LOTTE_LIVE+STATIC_FEED' : 'LOTTE+MEGABOX_LIVE',
     diagnostics,
     theaters,
-    movies: Array.from(movieMap.values()),
+    movies: buildMoviesListFromShowtimes(showtimes, dateParam),
     showtimes
   };
 
