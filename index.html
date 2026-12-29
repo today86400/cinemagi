@@ -2412,6 +2412,36 @@
       errorDetail: ''
     };
 
+    function normTitleKey(t) {
+      return String(t || '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/[^가-힣a-zA-Z0-9]/g, '')
+        .toLowerCase();
+    }
+
+    function relinkShowtimesToMovies(showsList) {
+      if (!Array.isArray(showsList) || showsList.length === 0) return;
+      const byNorm = new Map();
+      MOVIES.forEach((m) => {
+        const k = normTitleKey(m.title);
+        if (k && !byNorm.has(k)) byNorm.set(k, m.id);
+      });
+      showsList.forEach((s) => {
+        if (!s) return;
+        const k = normTitleKey(s.movieTitle || '');
+        if (k && byNorm.has(k)) {
+          s.movieId = byNorm.get(k);
+        }
+      });
+    }
+
+    function relinkAllCachedShowtimes() {
+      SHOWTIME_DATE_CACHE.forEach((arr) => relinkShowtimesToMovies(arr));
+      if (Array.isArray(SHOWTIMES) && SHOWTIMES.length > 0) {
+        relinkShowtimesToMovies(SHOWTIMES);
+      }
+    }
+
     function mergeLiveCatalogMetadata(payload) {
       if (!payload || typeof payload !== 'object') return;
       if (Array.isArray(payload.theaters) && payload.theaters.length > 0) {
@@ -2423,8 +2453,17 @@
       }
       if (Array.isArray(payload.movies) && payload.movies.length > 0) {
         const byId = new Map(MOVIES.map((m) => [m.id, m]));
+        const byNorm = new Map();
+        MOVIES.forEach((m) => {
+          const k = normTitleKey(m.title);
+          if (k) byNorm.set(k, m.id);
+        });
         payload.movies.forEach((nm) => {
-          if (nm && nm.id) byId.set(nm.id, { ...(byId.get(nm.id) || {}), ...nm });
+          if (!nm || !nm.id) return;
+          const k = normTitleKey(nm.title);
+          if (k && byNorm.has(k)) return; // 이미 TMDB 영화로 존재하면 중복 추가 안 함
+          byId.set(nm.id, { ...(byId.get(nm.id) || {}), ...nm });
+          if (k) byNorm.set(k, nm.id);
         });
         MOVIES = Array.from(byId.values());
       }
@@ -2456,10 +2495,11 @@
         }
 
         const resp = await fetch(endpoint, { cache: 'no-cache' });
-        if (!resp.ok) {
-          throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || (data && data.ok === false)) {
+          const errMsg = (data && data.error) ? data.error : `HTTP ${resp.status}`;
+          throw new Error(errMsg);
         }
-        const data = await resp.json();
         const rawList = Array.isArray(data?.showtimes) ? data.showtimes : [];
         mergeLiveCatalogMetadata(data);
 
@@ -2467,6 +2507,7 @@
           ? rawList.filter((s) => s.date === dateCode)
           : rawList;
 
+        relinkShowtimesToMovies(dateFiltered);
         SHOWTIME_DATE_CACHE.set(dateCode, dateFiltered);
         const kst = getKstNow();
         LIVE_API_STATE.status = 'connected';
@@ -2527,7 +2568,8 @@
       if (LIVE_API_STATE.status === 'offline' && !(state.customData && state.customData.showtimes && state.customData.showtimes.length > 0)) {
         return `
           <div class="p-8 rounded-2xl surface-card text-center space-y-2.5">
-            <p class="text-sm font-extrabold text-main">실시간 상영시간표 API(/api/showtimes)가 아직 연결되지 않았어요</p>
+            <p class="text-sm font-extrabold text-main">실시간 상영시간표 API(/api/showtimes) 응답 오류</p>
+            ${LIVE_API_STATE.errorDetail ? `<p class="text-[11px] accent-text font-semibold">${escapeHtml(LIVE_API_STATE.errorDetail)}</p>` : ''}
             <p class="text-xs text-sub leading-relaxed">가상 시간표 생성 코드는 모두 제거되었습니다. Cloudflare Pages에 <code class="px-1.5 py-0.5 rounded surface-elevated">functions/api/showtimes.js</code>를 함께 배포하거나, 우측 상단 <strong>설정</strong>에서 실제 시간표 JSON을 불러오면 상영시간표가 표시됩니다.</p>
             <button type="button" data-action="retry-live-api" data-date="${escapeHtml(dateCode)}" class="px-3.5 py-2 rounded-xl accent-bg text-xs font-extrabold">실시간 API 다시 불러오기</button>
           </div>
@@ -4621,7 +4663,7 @@
                 <span class="text-sm font-extrabold text-main">이 영화를 상영하는 서울 전체 영화관</span>
                 <span class="text-[11px] text-sub ml-1.5">(${detailCov.theaterCount}곳 · ${detailCov.hallCount}개관 · ${detailCov.showCount}회)</span>
               </div>
-              <button type="button" data-action="jump-movie-schedule" data-movie-id="${escapeHtml(m.id)}" class="text-[11px] accent-text font-bold hover:underline">찾기 탭에서 구·시간 필터로 크게 보기 →</button>
+              
             </div>
 
             <!-- 13일 전체 날짜 선택 미니 바 -->
@@ -4650,8 +4692,7 @@
               <div class="flex items-center gap-1">
                 ${[
                   { k: 'all', l: '서울 전체' },
-                  { k: 'fav', l: '★단골' },
-                  { k: '강남·동남권', l: '강남·동남' },
+                                    { k: '강남·동남권', l: '강남·동남' },
                   { k: '도심·용산권', l: '도심·용산' },
                   { k: '홍대·서북권', l: '홍대·서북' },
                   { k: '영등포·서남권', l: '영등포·서남' },
@@ -4682,7 +4723,7 @@
             <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
               ${
                 movieShows.length === 0
-                  ? `<div class="p-6 rounded-2xl surface-elevated text-center text-sub">선택한 날짜·관 구분에 상영 중인 영화관이 없어요. 상단 다른 날짜를 눌러 보세요.</div>`
+                  ? (renderLiveApiNoticeHtml(state.detailDate) || `<div class="p-6 rounded-2xl surface-elevated text-center text-sub">선택한 날짜·관 구분에 상영 중인 영화관이 없어요. 상단 다른 날짜를 눌러 보세요.</div>`)
                   : renderCrossBrandTheaterRowsForMovie(movieShows, m)
               }
             </div>
@@ -5482,6 +5523,7 @@
                   if (foundAw && ap.posterUrl) foundAw.posterUrl = ap.posterUrl;
                 });
               }
+              relinkAllCachedShowtimes();
               renderAll();
               return;
             }
@@ -5613,6 +5655,7 @@
             // 예매율 높은 순 정렬
             mergedCatalog.sort((a, b) => (b.bookingRate || 0) - (a.bookingRate || 0));
             MOVIES = mergedCatalog;
+            relinkAllCachedShowtimes();
             if (!MOVIES.some((m) => m.id === state.schedMovie)) {
               const firstNow = MOVIES.find((m) => m.status === 'now') || MOVIES[0];
               if (firstNow) state.schedMovie = firstNow.id;
