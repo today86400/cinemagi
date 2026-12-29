@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-무비막이 — 주요 6대 영화제 수상작 자동 수집기 (최고상 + 주요 본상 통합)
+무비막이 — 주요 영화제 수상작 자동 수집기 (최고상 + 주요 본상 통합)
 출력 경로: data/awards.json
 
 동작 방식:
@@ -252,7 +252,7 @@ def classify_award_category(
 
 
 # ============================================================================
-# 내장 검증 시드 카탈로그 (2000~2026 주요 6대 영화제 최고상 + 주요 본상 수상작)
+# 내장 검증 시드 카탈로그 (2000~2026 주요 영화제 최고상 + 주요 본상 수상작)
 # ============================================================================
 SEED_AWARDS: List[Dict[str, Any]] = [
     # --- 2025~2026 최신 주요 수상작 (최고상 + 감독·연기·각본·심사위원상 등) ---
@@ -2370,7 +2370,7 @@ def load_existing_items(path: Path) -> List[Dict[str, Any]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="주요 6대 영화제 수상작 자동 수집기")
+    parser = argparse.ArgumentParser(description="주요 영화제 수상작 자동 수집기")
     parser.add_argument(
         "--offline-seed",
         action="store_true",
@@ -2396,7 +2396,7 @@ def main() -> int:
             }
         )
 
-        # 2. Wikidata SPARQL 자동 수집 (6대 영화제 최고상 + 주요 본상)
+        # 2. Wikidata SPARQL 자동 수집 (주요 영화제 최고상 + 주요 본상)
         wd_items = collect_from_wikidata(session)
         merge_into_catalog(catalog, wd_items)
 
