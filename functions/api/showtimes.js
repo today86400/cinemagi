@@ -452,9 +452,14 @@ async function fetchKobisTheaterScheduleRows(theaCd, showDt, session) {
     fn_success: 'exportSurveyToExcel'
   }).toString();
   const xlsResp = await fetch(KOBIS_SCHEDULE_XLS_URL, { method: 'POST', headers, body: xlsBody });
-  if (!xlsResp.ok) return [];
+  if (!xlsResp.ok) {
+    throw new Error(`KOBIS XLS HTTP ${xlsResp.status}`);
+  }
   const xlsJson = await xlsResp.json().catch(() => null);
-  return Array.isArray(xlsJson?.rs) ? xlsJson.rs : Array.isArray(xlsJson?.schedule) ? xlsJson.schedule : [];
+  if (!xlsJson || typeof xlsJson !== 'object') {
+    throw new Error('KOBIS XLS invalid JSON');
+  }
+  return Array.isArray(xlsJson.rs) ? xlsJson.rs : Array.isArray(xlsJson.schedule) ? xlsJson.schedule : [];
 }
 
 function parseKobisRowsForTheater(rows, th, dateYmd) {
@@ -516,35 +521,37 @@ function parseKobisRowsForTheater(rows, th, dateYmd) {
 
 async function fetchKobisForTheaterList(dateYmd, targetTheaters, sharedSession = null) {
   const list = (targetTheaters || []).filter((t) => t && t.theaCd).slice(0, 14);
-  if (list.length === 0) return { theaters: [], showtimes: [], openTheaterIds: [] };
+  if (list.length === 0) return { theaters: [], showtimes: [], openTheaterIds: [], respondedTheaterIds: [] };
 
   const showDt = dateYmd.replace(/-/g, '');
   const session = sharedSession || (await openKobisSession());
   const showtimes = [];
   const openTheaterIds = [];
+  const respondedTheaterIds = [];
 
   const results = await Promise.all(
     list.map(async (th) => {
       try {
-        const codes = [th.theaCd, ...(Array.isArray(th.extraTheaCds) ? th.extraTheaCds : [])];
+        const codes = [th.theaCd, ...(Array.isArray(th.extraTheaCds) ? th.extraTheaCds : [])].filter(Boolean);
         const allRows = [];
         for (const cd of codes) {
           const r = await fetchKobisTheaterScheduleRows(cd, showDt, session);
           if (r.length > 0) allRows.push(...r);
         }
         const parsed = parseKobisRowsForTheater(allRows, th, dateYmd);
-        return { id: th.id, open: parsed.length > 0, parsed };
+        return { id: th.id, ok: true, open: parsed.length > 0, parsed };
       } catch {
-        return { id: th.id, open: false, parsed: [] };
+        return { id: th.id, ok: false, open: false, parsed: [] };
       }
     })
   );
 
   results.forEach((r) => {
+    if (r.ok) respondedTheaterIds.push(r.id);
     if (r.open) openTheaterIds.push(r.id);
     showtimes.push(...r.parsed);
   });
-  return { theaters: list, showtimes, openTheaterIds };
+  return { theaters: list, showtimes, openTheaterIds, respondedTheaterIds };
 }
 
 function dedupShowtimes(list) {
@@ -773,7 +780,7 @@ export async function onRequestGet(context) {
         ok: true,
         date: dateParam,
         source: 'KOBIS_MICRO_CHUNK',
-        coveredTheaterIds: targets.map((t) => t.id),
+        coveredTheaterIds: kobisVal.respondedTheaterIds,
         openTheaterIds: kobisVal.openTheaterIds,
         theaters: targets,
         movies: buildMoviesListFromShowtimes(showtimes, dateParam, null),

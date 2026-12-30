@@ -2629,9 +2629,9 @@ def open_kobis_session() -> tuple[requests.Session, str]:
     return sess, (m.group(1) if m else "")
 
 
-def fetch_raw_rows(sess: requests.Session, csrf: str, thea_cd: str, show_dt: str) -> list[dict[str, Any]]:
+def fetch_raw_rows(sess: requests.Session, csrf: str, thea_cd: str, show_dt: str) -> tuple[list[dict[str, Any]], bool]:
     if not thea_cd:
-        return []
+        return [], True
     headers = {
         "User-Agent": BROWSER_UA,
         "Referer": KOBIS_PAGE_URL,
@@ -2645,7 +2645,7 @@ def fetch_raw_rows(sess: requests.Session, csrf: str, thea_cd: str, show_dt: str
             if r.ok:
                 j = r.json()
                 if isinstance(j.get("schedule"), list):
-                    return j["schedule"]
+                    return j["schedule"], True
         except Exception:
             pass
     try:
@@ -2653,23 +2653,26 @@ def fetch_raw_rows(sess: requests.Session, csrf: str, thea_cd: str, show_dt: str
         if r2.ok:
             j2 = r2.json()
             if isinstance(j2.get("rs"), list):
-                return j2["rs"]
+                return j2["rs"], True
             if isinstance(j2.get("schedule"), list):
-                return j2["schedule"]
+                return j2["schedule"], True
     except Exception:
         pass
-    return []
+    return [], False
 
 
-def fetch_one_theater_schedule(sess: requests.Session, csrf: str, th: dict[str, Any], date_ymd: str) -> list[dict[str, Any]]:
+def fetch_one_theater_schedule(sess: requests.Session, csrf: str, th: dict[str, Any], date_ymd: str) -> tuple[str, bool, list[dict[str, Any]]]:
     show_dt = date_ymd.replace("-", "")
-    codes = [th.get("theaCd", "")] + list(th.get("extraTheaCds") or [])
+    codes = [c for c in ([th.get("theaCd", "")] + list(th.get("extraTheaCds") or [])) if c]
     rows: list[dict[str, Any]] = []
+    any_ok = False
     for cd in codes:
-        if cd:
-            rows.extend(fetch_raw_rows(sess, csrf, cd, show_dt))
+        part, ok = fetch_raw_rows(sess, csrf, cd, show_dt)
+        if ok:
+            any_ok = True
+        rows.extend(part)
     if not rows:
-        return []
+        return th["id"], any_ok, []
 
     is_indep = th["brand"] == "독립·기타"
     out: list[dict[str, Any]] = []
@@ -2717,7 +2720,7 @@ def fetch_one_theater_schedule(sess: requests.Session, csrf: str, th: dict[str, 
                 "seatsTotal": None,
                 "checkedAt": None,
             })
-    return out
+    return th["id"], True, out
 
 
 def dedup_showtimes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2758,10 +2761,15 @@ def main() -> int:
 
     for date_ymd in target_dates:
         day_shows: list[dict[str, Any]] = []
+        responded_ids: list[str] = []
         with ThreadPoolExecutor(max_workers=10) as pool:
             futures = [pool.submit(fetch_one_theater_schedule, sess, csrf, th, date_ymd) for th in kobis_targets]
             for fut in futures:
-                day_shows.extend(fut.result())
+                tid, ok_flag, parsed_rows = fut.result()
+                if ok_flag:
+                    responded_ids.append(tid)
+                day_shows.extend(parsed_rows)
+        responded_id_set = set(responded_ids)
 
         deduped = dedup_showtimes(day_shows)
         seoul_file = DAYS_DIR / f"{date_ymd}_seoul.json"
@@ -2796,8 +2804,12 @@ def main() -> int:
                 sp_map = specials_matrix.setdefault(str(s["format"]), {})
                 sp_map[s["theaterId"]] = sp_map.get(s["theaterId"], 0) + 1
 
+        scanned_valid = [t["id"] for t in kobis_targets if t["id"] in responded_id_set] or [t["id"] for t in kobis_targets if t["id"] in open_theaters]
+        covered_seoul = [tid for tid in seoul_ids if tid in responded_id_set]
+        covered_gg = [tid for tid in gg_ids if tid in responded_id_set]
+
         avail_dates[date_ymd] = {
-            "scanned": [t["id"] for t in kobis_targets],
+            "scanned": scanned_valid,
             "open": open_theaters,
             "movies": movies_matrix,
             "specials": specials_matrix,
@@ -2808,7 +2820,7 @@ def main() -> int:
                 "updatedAt": updated_iso,
                 "date": date_ymd,
                 "region": "seoul",
-                "coveredTheaterIds": seoul_ids,
+                "coveredTheaterIds": covered_seoul,
                 "showtimes": seoul_shows,
             }, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
@@ -2818,7 +2830,7 @@ def main() -> int:
                 "updatedAt": updated_iso,
                 "date": date_ymd,
                 "region": "gyeonggi",
-                "coveredTheaterIds": gg_ids,
+                "coveredTheaterIds": covered_gg,
                 "showtimes": gg_shows,
             }, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
