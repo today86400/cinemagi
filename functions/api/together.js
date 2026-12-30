@@ -1,9 +1,10 @@
 /**
- * 무비막이 — 실시간 공용 '같이 볼래요' 익명 인원수 집계 API (Cloudflare Pages Functions + Workers KV)
+ * 무비막이 — 실시간 공용 영화 전용 '같이 볼래요' 익명 인원수 집계 API (Cloudflare Pages Functions + Workers KV)
  * 바인딩 변수명: SHARE_KV
  * 특징:
+ *  - 영화(movie::*) 단위로만 참여 집계 (시간표 회차 단위 집계 비활성화)
  *  - 이름/닉네임 입력 없이 기기별 익명 시크릿의 단방향 해시(v_...)로 1인 1카운트 토글
- *  - 예매 URL(공식 극장 도메인) 및 포스터 URL(TMDB) 화이트리스트 검증
+ *  - 포스터 URL(TMDB) 화이트리스트 검증
  *  - 모임 입장 토큰(X-Club-Token) 인증 및 동일 출처(Same-Origin) CORS 제한
  */
 
@@ -11,27 +12,6 @@ const KV_BOARD_KEY = 'cinemagi_together_v1';
 const MAX_BOARD_ITEMS = 200;
 const MAX_USERS_PER_ITEM = 100;
 const DEFAULT_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
-
-const ALLOWED_BOOKING_DOMAINS = [
-  'cgv.co.kr',
-  'lottecinema.co.kr',
-  'megabox.co.kr',
-  'cineq.co.kr',
-  'dtryx.com',
-  'icinecube.com',
-  'cinematheque.seoul.kr',
-  'kobis.or.kr',
-  'koreafilm.or.kr',
-  'arirang.go.kr',
-  'indiespace.kr',
-  'kucinema.net',
-  'laikacinema.com',
-  'forest6.co.kr',
-  'monoplex.com',
-  'ohzemidong.co.kr',
-  'jamsilmovie.com',
-  'instagram.com'
-];
 
 function buildCorsHeaders(request) {
   const reqOrigin = request.headers.get('Origin') || '';
@@ -94,35 +74,11 @@ export async function onRequestOptions(context) {
   return new Response(null, { status: 204, headers: buildCorsHeaders(request) });
 }
 
-function getKstTodayYmd() {
-  return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-}
-
 function cleanText(raw, maxLen = 120) {
   return String(raw || '')
     .replace(/[\r\n\t]/g, ' ')
     .trim()
     .slice(0, maxLen);
-}
-
-function isAllowedBookingHost(hostname) {
-  const host = String(hostname || '').toLowerCase();
-  return ALLOWED_BOOKING_DOMAINS.some((d) => host === d || host.endsWith('.' + d));
-}
-
-function sanitizeBookingUrl(raw) {
-  const s = cleanText(raw, 240);
-  if (!s) return '';
-  try {
-    const u = new URL(s);
-    const host = u.hostname.toLowerCase();
-    const isHttpJamsil = u.protocol === 'http:' && (host === 'jamsilmovie.com' || host === 'www.jamsilmovie.com');
-    if (u.protocol !== 'https:' && !isHttpJamsil) return '';
-    if (!isAllowedBookingHost(host)) return '';
-    return u.toString().slice(0, 240);
-  } catch {
-    return '';
-  }
 }
 
 function sanitizePosterUrl(raw) {
@@ -155,11 +111,10 @@ async function anonymizeUsersList(users) {
 }
 
 async function pruneAndSortItems(rawItems) {
-  const todayYmd = getKstTodayYmd();
   const filtered = (Array.isArray(rawItems) ? rawItems : []).filter((it) => {
     if (!it || typeof it !== 'object' || !it.key) return false;
+    if (it.type === 'show' || !String(it.key).startsWith('movie::')) return false;
     if (!Array.isArray(it.users) || it.users.length === 0) return false;
-    if (it.type === 'show' && it.date && it.date < todayYmd) return false;
     return true;
   });
 
@@ -167,19 +122,22 @@ async function pruneAndSortItems(rawItems) {
   for (const it of filtered) {
     const anonUsers = await anonymizeUsersList(it.users);
     if (anonUsers.length === 0) continue;
-    const copy = { ...it, users: anonUsers, count: anonUsers.length };
-    if ('url' in copy) copy.url = sanitizeBookingUrl(copy.url);
-    if ('posterUrl' in copy) copy.posterUrl = sanitizePosterUrl(copy.posterUrl);
+    const copy = {
+      key: cleanText(it.key, 180),
+      type: 'movie',
+      movieId: cleanText(it.movieId, 60),
+      movieTitle: cleanText(it.movieTitle, 100),
+      posterUrl: sanitizePosterUrl(it.posterUrl),
+      releaseDate: cleanText(it.releaseDate, 12),
+      users: anonUsers,
+      count: anonUsers.length,
+      updatedAt: Number(it.updatedAt) || 0
+    };
     valid.push(copy);
   }
 
   valid.sort((a, b) => {
     if (b.users.length !== a.users.length) return b.users.length - a.users.length;
-    if (a.type === 'show' && b.type === 'show') {
-      const da = `${a.date || ''} ${a.time || ''}`;
-      const db = `${b.date || ''} ${b.time || ''}`;
-      if (da !== db) return da.localeCompare(db);
-    }
     return (b.updatedAt || 0) - (a.updatedAt || 0);
   });
 
@@ -245,9 +203,8 @@ export async function onRequestPost(context) {
   const items = await readBoard(env.SHARE_KV);
   const rawItem = body?.item;
   const key = cleanText(rawItem?.key, 180);
-  const type = rawItem?.type === 'show' ? 'show' : 'movie';
-  if (!key || (!key.startsWith('movie::') && !key.startsWith('show::'))) {
-    return jsonResponse(request, { ok: false, error: '유효하지 않은 항목입니다.' }, 400);
+  if (!key || !key.startsWith('movie::') || rawItem?.type === 'show') {
+    return jsonResponse(request, { ok: false, error: '영화 항목만 참여할 수 있습니다.' }, 400);
   }
 
   let target = items.find((x) => x.key === key);
@@ -271,38 +228,16 @@ export async function onRequestPost(context) {
     }
   } else {
     joined = true;
-    target =
-      type === 'show'
-        ? {
-            key,
-            type: 'show',
-            showId: cleanText(rawItem?.showId, 140),
-            date: cleanText(rawItem?.date, 12),
-            time: cleanText(rawItem?.time, 8),
-            endTime: cleanText(rawItem?.endTime, 8),
-            theaterId: cleanText(rawItem?.theaterId, 24),
-            theaterName: cleanText(rawItem?.theaterName, 60),
-            brand: cleanText(rawItem?.brand, 24),
-            district: cleanText(rawItem?.district, 24),
-            hall: cleanText(rawItem?.hall, 50),
-            format: cleanText(rawItem?.format, 30),
-            url: sanitizeBookingUrl(rawItem?.url),
-            movieId: cleanText(rawItem?.movieId, 60),
-            movieTitle: cleanText(rawItem?.movieTitle, 100),
-            posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
-            users: [voterTag],
-            updatedAt: Date.now()
-          }
-        : {
-            key,
-            type: 'movie',
-            movieId: cleanText(rawItem?.movieId, 60),
-            movieTitle: cleanText(rawItem?.movieTitle, 100),
-            posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
-            releaseDate: cleanText(rawItem?.releaseDate, 12),
-            users: [voterTag],
-            updatedAt: Date.now()
-          };
+    target = {
+      key,
+      type: 'movie',
+      movieId: cleanText(rawItem?.movieId, 60),
+      movieTitle: cleanText(rawItem?.movieTitle, 100),
+      posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
+      releaseDate: cleanText(rawItem?.releaseDate, 12),
+      users: [voterTag],
+      updatedAt: Date.now()
+    };
     items.push(target);
   }
 
