@@ -4,6 +4,11 @@ on:
   schedule:
     # 하루 2회 실행: 한국시간 오전 7시(UTC 22:00), 오후 3시(UTC 06:00)
     - cron: '0 22,6 * * *'
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'scripts/collect_showtimes.py'
+      - '.github/workflows/collect-showtimes.yml'
   workflow_dispatch:
 
 permissions:
@@ -41,7 +46,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes in showtime data"
           else
-            git commit -m "chore: update Seoul & Gyeonggi 13-day showtimes and availability index"
+            git commit -m "chore: update Seoul & Gyeonggi 13-day showtimes and availability index [skip ci]"
             git pull --rebase origin "${GITHUB_REF_NAME:-main}" || true
             git push
           fi
