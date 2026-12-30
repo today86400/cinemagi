@@ -625,23 +625,42 @@
       <div id="showtimeActionContent" class="p-5 space-y-4"></div>
     </div>
 
-    <!-- 4-2. 찾기 탭 지역·세부 영화관 복수 선택 모달 -->
+    <!-- 4-2. 통합 지역·구·세부 영화관 복수 선택 모달 -->
     <div id="schedRegionModal" class="hidden w-full sm:max-w-lg max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
         <h3 id="schedRegionModalTitle" class="text-base font-extrabold text-main">지역 · 영화관 선택</h3>
         <button type="button" data-close-modal="true" class="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-extrabold">완료</button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-4 text-xs">
-        <div id="schedRegionModalQuickBtns" class="flex flex-wrap gap-2"></div>
+      <div class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <div id="schedRegionModalQuickBtns" class="space-y-2"></div>
+
         <div class="pt-3 border-t border-subtle space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-sub">구·시 단위 복수 선택 (서울 25 · 경기 27)</span>
-          </div>
-          <button type="button" id="openDistrictFromSchedRegionBtn" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:border-strong text-main font-extrabold flex items-center justify-between">
-            <span id="schedDistrictBtnLabel">구·시 52곳 직접 선택</span>
-            <span class="accent-text">선택 ›</span>
+          <button type="button" id="openDistrictFromSchedRegionBtn" class="w-full py-2.5 px-3.5 rounded-2xl surface-elevated hover:border-strong border text-main flex items-center justify-between gap-2 transition">
+            <span class="flex items-center gap-2 min-w-0">
+              <i data-lucide="map" class="w-3.5 h-3.5 text-sub shrink-0"></i>
+              <span id="schedDistrictBtnLabel" class="font-extrabold truncate">구·시 선택</span>
+              <span id="schedDistrictSubHint" class="text-[11px] font-semibold text-sub shrink-0">서울 25 · 경기 27</span>
+            </span>
+            <span id="schedDistrictChevronText" class="text-[11px] font-extrabold accent-text shrink-0">펼치기 ▾</span>
           </button>
+
+          <div id="schedSelectedDistrictChips" class="hidden flex-wrap items-center gap-1.5 pt-0.5"></div>
+
+          <div id="schedInlineDistrictPanel" class="hidden p-3 rounded-2xl surface-elevated border border-subtle space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div id="schedInlineDistrictTabBar" class="inline-flex p-0.5 rounded-xl surface-card border border-subtle">
+                <button type="button" data-action="switch-inline-dist-tab" data-dist-tab="서울" class="px-3 py-1 rounded-lg text-[11px] font-extrabold transition accent-bg">서울 25</button>
+                <button type="button" data-action="switch-inline-dist-tab" data-dist-tab="경기" class="px-3 py-1 rounded-lg text-[11px] font-extrabold transition text-sub hover:text-main">경기 27</button>
+              </div>
+              <div class="relative flex-1 max-w-[11.5rem]">
+                <input type="text" id="schedInlineDistrictSearchInput" placeholder="구·시 빠른 검색" class="w-full surface-card border border-subtle rounded-xl pl-2.5 pr-10 py-1.5 text-[11px] text-main placeholder-slate-500 focus:outline-none accent-border" />
+                <button type="button" id="clearSchedInlineDistrictSearchBtn" class="hidden absolute right-2 top-1 px-1 py-0.5 text-[10px] font-bold text-sub hover:text-main">지우기</button>
+              </div>
+            </div>
+            <div id="schedInlineDistrictGrid" class="max-h-44 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-1.5 pr-0.5"></div>
+          </div>
         </div>
+
         <div class="pt-3 border-t border-subtle space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span id="schedModalTheaterHeaderLabel" class="font-bold text-sub">현재 범위 세부 영화관 (복수 선택 가능)</span>
@@ -773,29 +792,6 @@
         </div>
       </div>
       <div id="schedMovieModalList" class="p-4 overflow-y-auto space-y-1.5"></div>
-    </div>
-
-    <!-- 5. 자치구 필터 선택 모달 -->
-    <div id="districtModal" class="hidden w-full sm:max-w-xl max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-main">구·시 선택 <span class="text-xs font-semibold text-sub ml-1">서울·경기 최대 5곳</span></h3>
-        <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
-      </div>
-      <div class="px-5 py-2.5 border-b border-subtle flex items-center justify-between gap-2">
-        <span id="districtModalSummary" class="text-xs text-sub truncate">전체 구역</span>
-        <button type="button" id="clearDistrictSelectionBtn" class="text-xs font-semibold accent-text hover:underline shrink-0">초기화</button>
-      </div>
-      <div class="px-4 pt-3 pb-2 border-b border-subtle flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex rounded-xl surface-elevated p-0.5" id="districtModalTabBar">
-          <button type="button" data-dist-modal-tab="서울" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition accent-bg">서울 (25개 구)</button>
-          <button type="button" data-dist-modal-tab="경기" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition text-sub">경기 (27개 시·군)</button>
-        </div>
-        <input type="text" id="districtModalSearchInput" placeholder="구·시 빠른 검색" class="px-3 py-1.5 rounded-xl surface-elevated text-xs text-main focus:outline-none w-36 sm:w-44" />
-      </div>
-      <div id="districtGridBody" class="p-4 overflow-y-auto grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
-      <div class="p-4 border-t border-subtle flex justify-end">
-        <button type="button" id="applyDistrictBtn" class="px-5 py-2.5 rounded-xl accent-bg text-xs font-extrabold">적용</button>
-      </div>
     </div>
 
     <!-- 6. 내 지역 설정 모달 (신설) -->
@@ -1325,7 +1321,7 @@
     const DEFAULT_MOVIES = [];
 
     // 주요 영화제 수상작 카탈로그 (초기 내장 시드 + /data/awards.json 주간 자동 동기화)
-    let AWARD_WINNERS_CATALOG = [{"titles": ["마리가 뭐 어때서", "우먼 언노운", "미지의 여자", "Woman Unknown", "Kvinde Ukendt"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2026}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["어쩔수가없다", "No Other Choice"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2026}, {"festival": "백상예술대상", "category": "남우조연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2025}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "청룡영화상", "category": "남우조연상", "tier": "major", "year": 2025}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2025}]}, {"titles": ["옐로 레터스", "옐로우 레터", "노란 편지", "Yellow Letters"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2026}]}, {"titles": ["왕과 사는 남자"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2026}, {"festival": "청룡영화상", "category": "신인남우상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "신인남우상", "tier": "major", "year": 2026}]}, {"titles": ["원 배틀 애프터 어나더", "One Battle After Another"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2026}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2026}]}, {"titles": ["피오르드", "피오르", "피요르드", "Fjord"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2026}]}, {"titles": ["호프", "HOPE"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2026}]}, {"titles": ["3670"], "awards": [{"festival": "백상예술대상", "category": "신인감독상", "tier": "major", "year": 2026}]}, {"titles": ["가능한 사랑", "만약의 사랑", "Possible Love"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "여우조연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["갑자기 병세가 악화되다", "All of a Sudden"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["경주기행"], "awards": [{"festival": "청룡영화상", "category": "신인감독상", "tier": "major", "year": 2026}]}, {"titles": ["군체"], "awards": [{"festival": "청룡영화상", "category": "남우조연상", "tier": "major", "year": 2026}]}, {"titles": ["굿뉴스"], "awards": [{"festival": "백상예술대상", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["꿈속의 모험", "꿈 속의 모험"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2026}]}, {"titles": ["나자", "NAZA"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원특별상", "tier": "major", "year": 2026}]}, {"titles": ["니나 로자", "Nina Roza"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["로즈", "Rose"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2026}]}, {"titles": ["만약에 우리"], "awards": [{"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["미노타우로스", "Minotaur"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}]}, {"titles": ["블랙볼", "The Black Ball"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["비겁자", "Cowards"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["세계의 주인"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "신인여우상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "신인여우상", "tier": "major", "year": 2026}]}, {"titles": ["센티멘탈 밸류", "센티멘털 밸류", "Sentimental Value"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2026}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2025}]}, {"titles": ["시대의 인간"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["씨너스: 죄인들", "씨너스:죄인들", "씨너스", "Sinners"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["앙 봉 프티 솔다", "착한 꼬마 병사", "Un bon petit soldat"], "awards": [{"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["얼굴"], "awards": [{"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["에브리바디 딕스 빌 에반스", "모두가 빌 에반스를 좋아한다", "Everybody Digs Bill Evans"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["와일드 호스 나인", "Wild Horse Nine"], "awards": [{"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["웨폰", "Weapons"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2026}]}, {"titles": ["케이팝 데몬 헌터스", "KPop Demon Hunters"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2026}]}, {"titles": ["쿠르툴루스", "셀베이션", "Kurtuluş", "Salvation"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}]}, {"titles": ["퀸 앳 시", "Queen at Sea"], "awards": [{"festival": "베를린 영화제", "category": "심사위원상", "tier": "major", "year": 2026}, {"festival": "베를린 영화제", "category": "조연상", "tier": "major", "year": 2026}]}, {"titles": ["파더랜드", "Fatherland"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["햄넷", "Hamnet"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["휴민트"], "awards": [{"festival": "백상예술대상", "category": "여우조연상", "tier": "major", "year": 2026}]}, {"titles": ["그저 사고였을 뿐", "심플 액시던트", "It Was Just an Accident"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2025}]}, {"titles": ["드림스", "사랑을 꿈꿀 때", "Dreams"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2025}]}, {"tmdbId": 1064213, "titles": ["아노라", "Anora"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2025}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2025}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2024}]}, {"titles": ["파더 마더 시스터 브라더", "Father Mother Sister Brother"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2025}]}, {"titles": ["하얼빈", "Harbin"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2025}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2025}]}, {"titles": ["다리가 있다면 걷어찰 텐데", "If I Had Legs I'd Kick You"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2025}]}, {"tmdbId": 1013850, "titles": ["리얼 페인", "A Real Pain"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2025}]}, {"titles": ["리틀 시스터", "The Little Sister"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2025}]}, {"titles": ["메시지", "The Message"], "awards": [{"festival": "베를린 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"tmdbId": 549509, "titles": ["브루탈리스트", "The Brutalist"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2025}, {"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2024}]}, {"titles": ["블루 문", "Blue Moon"], "awards": [{"festival": "베를린 영화제", "category": "조연상", "tier": "major", "year": 2025}]}, {"titles": ["블루 트레일", "The Blue Trail"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2025}]}, {"titles": ["사운드 오브 폴링", "Sound of Falling"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"titles": ["삶의 터전", "Living the Land"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2025}]}, {"titles": ["시라트", "Sirāt", "Sirat"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"titles": ["시크릿 에이전트", "The Secret Agent"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2025}]}, {"tmdbId": 1000837, "titles": ["아임 스틸 히어", "I'm Still Here"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2025}, {"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2024}]}, {"tmdbId": 974950, "titles": ["에밀리아 페레즈", "Emilia Pérez"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"titles": ["영 마더스", "어린 엄마들", "Young Mothers"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2025}]}, {"tmdbId": 974576, "titles": ["콘클라베", "Conclave"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2025}]}, {"titles": ["콘티넨탈 '25", "콘티넨탈 25", "Kontinental '25"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2025}]}, {"tmdbId": 823219, "titles": ["플로우", "Flow"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2025}]}, {"tmdbId": 792307, "titles": ["가여운 것들", "Poor Things"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2024}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2023}]}, {"titles": ["다호메이", "Dahomey"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2024}]}, {"titles": ["룸 넥스트 도어", "더 룸 넥스트 도어", "The Room Next Door"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2024}]}, {"titles": ["서울의 봄", "12.12: The Day"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2024}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2024}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2024}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 872585, "titles": ["오펜하이머", "Oppenheimer"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2024}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2024}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 915935, "titles": ["추락의 해부", "Anatomy of a Fall"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2023}]}, {"tmdbId": 508883, "titles": ["그대들은 어떻게 살 것인가", "The Boy and the Heron"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2024}]}, {"titles": ["그랜드 투어", "Grand Tour"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2024}]}, {"tmdbId": 840430, "titles": ["바튼 아카데미", "The Holdovers"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2024}]}, {"titles": ["베르밀리오", "Vermiglio"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"titles": ["베이비걸", "Babygirl"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 933260, "titles": ["서브스턴스", "더 서브스턴스", "The Substance"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2024}]}, {"titles": ["어 디퍼런트 맨", "A Different Man"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2024}]}, {"titles": ["여행자의 필요", "A Traveler's Needs"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"titles": ["우리가 빛이라 상상하는 모든 것", "All We Imagine as Light"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"tmdbId": 467244, "titles": ["존 오브 인터레스트", "The Zone of Interest"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["카인즈 오브 카인드니스", "Kinds of Kindness"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"titles": ["파묘", "Exhuma"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "신인남우상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"titles": ["밀수", "Smugglers"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2023}]}, {"titles": ["아다망에서", "On the Adamant"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2023}]}, {"tmdbId": 545611, "titles": ["에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2023}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["올빼미", "The Night Owl"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2023}, {"festival": "청룡영화상", "category": "신인감독상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "신인감독상", "tier": "major", "year": 2023}]}, {"tmdbId": 705996, "titles": ["헤어질 결심", "Decision to Leave"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2023}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2023}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2022}, {"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2022}]}, {"tmdbId": 1050035, "titles": ["괴물", "Monster"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2023}]}, {"titles": ["기예르모 델 토로의 피노키오", "Guillermo del Toro's Pinocchio"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2023}]}, {"titles": ["다음 소희", "Next Sohee"], "awards": [{"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "각본상", "tier": "major", "year": 2023}]}, {"titles": ["더 웨일", "The Whale"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"titles": ["마른 풀에 관하여", "About Dry Grasses"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["사랑은 낙엽을 타고", "Fallen Leaves"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2023}]}, {"titles": ["서부 전선 이상 없다", "All Quiet on the Western Front"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2023}]}, {"titles": ["악은 존재하지 않는다", "Evil Does Not Exist"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["어파이어", "Afire"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["콘크리트 유토피아", "Concrete Utopia"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"tmdbId": 976893, "titles": ["퍼펙트 데이즈", "Perfect Days"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"titles": ["프렌치 수프", "전가복", "The Taste of Things"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2023}]}, {"titles": ["프리실라", "Priscilla"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["모가디슈", "Escape from Mogadishu"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2022}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2022}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2021}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2021}]}, {"titles": ["슬픔의 삼각형", "Triangle of Sadness"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2022}]}, {"titles": ["알카라스의 여름", "Alcarràs"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2022}]}, {"titles": ["코다", "CODA"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2022}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2022}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2022}]}, {"titles": ["드라이브 마이 카", "Drive My Car"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2022}, {"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2021}]}, {"tmdbId": 736732, "titles": ["브로커", "Broker"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2022}]}, {"titles": ["소설가의 영화", "The Novelist's Film"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2022}]}, {"titles": ["이니셰린의 밴시", "The Banshees of Inisherin"], "awards": [{"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2022}, {"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2022}]}, {"titles": ["클로즈", "Close"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2022}]}, {"titles": ["타르", "TÁR"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2022}]}, {"titles": ["파워 오브 도그", "The Power of the Dog"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2021}]}, {"titles": ["노매드랜드", "Nomadland"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2021}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2021}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2021}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2020}]}, {"titles": ["삼진그룹 영어토익반"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2021}]}, {"titles": ["자산어보", "The Book of Fish"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2021}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2021}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2021}]}, {"titles": ["티탄", "Titane"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2021}]}, {"titles": ["더 파더", "The Father"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2021}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2021}]}, {"tmdbId": 615643, "titles": ["미나리", "Minari"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2021}]}, {"titles": ["사랑할 땐 누구나 최악이 된다", "The Worst Person in the World"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2021}]}, {"titles": ["소울", "Soul"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2021}]}, {"titles": ["어나더 라운드", "Another Round"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2021}]}, {"titles": ["인트로덕션", "Introduction"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2021}]}, {"tmdbId": 496243, "titles": ["기생충", "Parasite"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2020}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2020}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2020}, {"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2020}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2019}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2019}]}, {"titles": ["남산의 부장들", "The Man Standing Next"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2020}]}, {"tmdbId": 475557, "titles": ["조커", "Joker"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2020}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2019}]}, {"titles": ["도망친 여자", "The Woman Who Ran"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2020}]}, {"titles": ["공작", "The Spy Gone North"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2018}]}, {"tmdbId": 490132, "titles": ["그린 북", "Green Book"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2019}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2019}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2019}]}, {"titles": ["로마", "Roma"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2019}, {"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2019}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2018}]}, {"titles": ["더 페이버릿: 여왕의 여자", "더 페이버릿", "The Favourite"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2019}, {"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2018}]}, {"titles": ["보헤미안 랩소디", "Bohemian Rhapsody"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2019}]}, {"titles": ["스파이더맨: 뉴 유니버스", "Spider-Man: Into the Spider-Verse"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2019}]}, {"titles": ["타오르는 여인의 초상", "Portrait of a Lady on Fire"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2019}]}, {"titles": ["1987", "1987: When the Day Comes"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2018}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2018}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2018}]}, {"titles": ["남한산성", "The Fortress"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2018}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2017}]}, {"titles": ["셰이프 오브 워터: 사랑의 모양", "셰이프 오브 워터", "The Shape of Water"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2018}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2017}]}, {"titles": ["어느 가족", "Shoplifters"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2018}]}, {"titles": ["가버나움", "Capernaum"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2018}]}, {"titles": ["겟 아웃", "Get Out"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2018}]}, {"titles": ["쓰리 빌보드", "Three Billboards Outside Ebbing, Missouri"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2018}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2017}]}, {"titles": ["코코", "Coco"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2018}]}, {"titles": ["콜 미 바이 유어 네임", "Call Me by Your Name"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2018}]}, {"titles": ["콜드 워", "Cold War"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2018}]}, {"titles": ["곡성", "The Wailing"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2016}]}, {"titles": ["더 스퀘어", "The Square"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2017}]}, {"titles": ["문라이트", "Moonlight"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2017}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2017}]}, {"titles": ["아가씨", "The Handmaiden"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2016}]}, {"titles": ["택시운전사", "A Taxi Driver"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2017}]}, {"tmdbId": 313369, "titles": ["라라랜드", "La La Land"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2017}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2016}]}, {"titles": ["맨체스터 바이 더 씨", "Manchester by the Sea"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2017}]}, {"titles": ["밤의 해변에서 혼자", "On the Beach at Night Alone"], "awards": [{"festival": "베를린 영화제", "category": "여우주연상", "tier": "major", "year": 2017}]}, {"titles": ["나, 다니엘 블레이크", "I, Daniel Blake"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2016}]}, {"titles": ["내부자들", "Inside Men"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2016}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2016}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2016}]}, {"titles": ["스포트라이트", "Spotlight"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2016}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2016}]}, {"titles": ["암살", "Assassination"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2016}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2015}]}, {"titles": ["베테랑", "Veteran"], "awards": [{"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2016}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2015}]}, {"titles": ["사울의 아들", "Son of Saul"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2016}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2015}]}, {"titles": ["인사이드 아웃", "Inside Out"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2016}]}, {"titles": ["디판", "Dheepan"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2015}]}, {"titles": ["버드맨", "Birdman"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2015}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2015}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2015}]}, {"titles": ["택시", "Taxi"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2015}]}, {"titles": ["보이후드", "Boyhood"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2015}, {"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2014}]}, {"tmdbId": 244786, "titles": ["위플래쉬", "Whiplash"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2015}]}, {"titles": ["캐롤", "Carol"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2015}]}, {"titles": ["노예 12년", "12 Years a Slave"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2014}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2014}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2014}]}, {"titles": ["백일염화", "Black Coal, Thin Ice"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2014}, {"festival": "베를린 영화제", "category": "남우주연상", "tier": "major", "year": 2014}]}, {"titles": ["변호인", "The Attorney"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2014}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2014}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2014}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2014}]}, {"titles": ["윈터 슬립", "Winter Sleep"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2014}]}, {"titles": ["그녀", "Her"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2014}]}, {"titles": ["그랜드 부다페스트 호텔", "The Grand Budapest Hotel"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2014}]}, {"titles": ["가장 따뜻한 색, 블루", "Blue Is the Warmest Colour"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2013}]}, {"titles": ["광해, 왕이 된 남자", "Masquerade"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2013}]}, {"titles": ["소원", "Hope"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2013}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2013}]}, {"titles": ["아무르", "Amour"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2013}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2012}]}, {"titles": ["인사이드 르윈", "Inside Llewyn Davis"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2013}]}, {"titles": ["씨민과 나데르의 별거", "A Separation"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2012}, {"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2011}]}, {"titles": ["피에타", "Pietà"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2012}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2012}]}, {"titles": ["더 헌트", "The Hunt"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2012}]}, {"titles": ["마스터", "The Master"], "awards": [{"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2012}, {"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2012}]}, {"titles": ["부당거래", "The Unjust"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2011}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2011}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2011}]}, {"titles": ["아저씨", "The Man from Nowhere"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2011}]}, {"titles": ["트리 오브 라이프", "The Tree of Life"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2011}]}, {"titles": ["드라이브", "Drive"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2011}]}, {"titles": ["국가대표", "Take Off"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2010}]}, {"titles": ["의형제", "Secret Reunion"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2010}]}, {"titles": ["시", "Poetry"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2010}]}, {"titles": ["마더", "Mother"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2009}]}, {"titles": ["박쥐", "Thirst"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2009}]}, {"tmdbId": 6977, "titles": ["노인을 위한 나라는 없다", "No Country for Old Men"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2008}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2008}]}, {"titles": ["데어 윌 비 블러드", "There Will Be Blood"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2008}]}, {"titles": ["4개월, 3주... 그리고 2일", "4개월 3주 그리고 2일", "4 Months, 3 Weeks and 2 Days"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2007}]}, {"tmdbId": 1255, "titles": ["괴물", "The Host"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2007}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2006}]}, {"titles": ["디파티드", "The Departed"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2007}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2007}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2007}]}, {"titles": ["색, 계", "색계", "Lust, Caution"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2007}]}, {"titles": ["밀양", "Secret Sunshine"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2007}]}, {"titles": ["브로크백 마운틴", "Brokeback Mountain"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2006}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2006}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2005}]}, {"titles": ["친절한 금자씨", "Lady Vengeance"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2005}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2005}]}, {"titles": ["이터널 선샤인", "Eternal Sunshine of the Spotless Mind"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2005}]}, {"titles": ["반지의 제왕: 왕의 귀환", "The Lord of the Rings: The Return of the King"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2004}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2004}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2004}]}, {"tmdbId": 670, "titles": ["올드보이", "Oldboy"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2004}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2004}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2004}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2003}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2003}]}, {"titles": ["봄여름가을겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2003}]}, {"titles": ["살인의 추억", "Memories of Murder"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2003}]}, {"tmdbId": 129, "titles": ["센과 치히로의 행방불명", "Spirited Away"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2003}, {"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2002}]}, {"titles": ["시카고", "Chicago"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2003}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2003}]}, {"titles": ["피아니스트", "The Pianist"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2003}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2003}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2002}]}, {"titles": ["뷰티풀 마인드", "A Beautiful Mind"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2002}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2002}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2002}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2002}]}, {"titles": ["오아시스", "Oasis"], "awards": [{"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2002}, {"festival": "베네치아 영화제", "category": "신인연기상", "tier": "major", "year": 2002}]}, {"titles": ["취화선", "Chi-hwa-seon"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2002}]}, {"titles": ["글래디에이터", "Gladiator"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2001}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2001}]}, {"titles": ["공동경비구역 JSA", "Joint Security Area"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2000}]}, {"titles": ["매그놀리아", "Magnolia"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2000}]}, {"titles": ["어둠 속의 댄서", "Dancer in the Dark"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2000}, {"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2000}]}, {"tmdbId": 843, "titles": ["화양연화", "In the Mood for Love"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2000}]}, {"titles": ["타이타닉", "Titanic"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1998}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1998}]}, {"titles": ["해피 투게더", "Happy Together"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 1997}]}, {"titles": ["센스 앤 센서빌리티", "Sense and Sensibility"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 1996}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1996}]}, {"titles": ["펄프 픽션", "Pulp Fiction"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 1995}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1994}]}, {"titles": ["포레스트 검프", "Forrest Gump"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1995}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1995}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1995}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1995}]}, {"titles": ["쉰들러 리스트", "Schindler's List"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1994}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1994}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1994}]}, {"titles": ["패왕별희", "패왕별희 디 오리지널", "Farewell My Concubine"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1993}]}, {"titles": ["양들의 침묵", "The Silence of the Lambs"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1992}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 1992}, {"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 1991}]}, {"titles": ["비정성시", "A City of Sadness"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 1989}]}, {"titles": ["지옥의 묵시록", "Apocalypse Now"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1979}]}, {"titles": ["택시 드라이버", "Taxi Driver"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1976}]}, {"titles": ["대부 2", "대부2", "The Godfather Part II"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1975}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1975}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1975}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 1975}]}, {"titles": ["대부", "The Godfather"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1973}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1973}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1973}]}];
+    let AWARD_WINNERS_CATALOG = [{"titles": ["마리가 뭐 어때서", "우먼 언노운", "미지의 여자", "Woman Unknown", "Kvinde Ukendt"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2026}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["어쩔수가없다", "No Other Choice"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2026}, {"festival": "백상예술대상", "category": "남우조연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2025}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "청룡영화상", "category": "남우조연상", "tier": "major", "year": 2025}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2025}]}, {"titles": ["옐로 레터스", "옐로우 레터", "노란 편지", "Yellow Letters"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2026}]}, {"titles": ["왕과 사는 남자"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2026}, {"festival": "청룡영화상", "category": "신인남우상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "신인남우상", "tier": "major", "year": 2026}]}, {"titles": ["원 배틀 애프터 어나더", "One Battle After Another"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2026}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2026}]}, {"titles": ["피오르드", "피오르", "피요르드", "Fjord"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2026}]}, {"titles": ["호프", "HOPE"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2026}]}, {"titles": ["3670"], "awards": [{"festival": "백상예술대상", "category": "신인감독상", "tier": "major", "year": 2026}]}, {"titles": ["가능한 사랑", "만약의 사랑", "Possible Love"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "여우조연상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["갑자기 병세가 악화되다", "All of a Sudden"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["경주기행"], "awards": [{"festival": "청룡영화상", "category": "신인감독상", "tier": "major", "year": 2026}]}, {"titles": ["군체"], "awards": [{"festival": "청룡영화상", "category": "남우조연상", "tier": "major", "year": 2026}]}, {"titles": ["굿뉴스"], "awards": [{"festival": "백상예술대상", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["꿈속의 모험", "꿈 속의 모험"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2026}]}, {"titles": ["나자", "NAZA"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원특별상", "tier": "major", "year": 2026}]}, {"titles": ["니나 로자", "Nina Roza"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["로즈", "Rose"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2026}]}, {"titles": ["만약에 우리"], "awards": [{"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["미노타우로스", "Minotaur"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}]}, {"titles": ["블랙볼", "The Black Ball"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["비겁자", "Cowards"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["세계의 주인"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "청룡영화상", "category": "신인여우상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2026}, {"festival": "백상예술대상", "category": "신인여우상", "tier": "major", "year": 2026}]}, {"titles": ["센티멘탈 밸류", "센티멘털 밸류", "Sentimental Value"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2026}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2025}]}, {"titles": ["시대의 인간"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["씨너스: 죄인들", "씨너스:죄인들", "씨너스", "Sinners"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2026}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["앙 봉 프티 솔다", "착한 꼬마 병사", "Un bon petit soldat"], "awards": [{"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2026}]}, {"titles": ["얼굴"], "awards": [{"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["에브리바디 딕스 빌 에반스", "모두가 빌 에반스를 좋아한다", "Everybody Digs Bill Evans"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["와일드 호스 나인", "Wild Horse Nine"], "awards": [{"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2026}]}, {"titles": ["웨폰", "Weapons"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2026}]}, {"titles": ["케이팝 데몬 헌터스", "KPop Demon Hunters"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2026}]}, {"titles": ["쿠르툴루스", "셀베이션", "Kurtuluş", "Salvation"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2026}]}, {"titles": ["퀸 앳 시", "Queen at Sea"], "awards": [{"festival": "베를린 영화제", "category": "심사위원상", "tier": "major", "year": 2026}, {"festival": "베를린 영화제", "category": "조연상", "tier": "major", "year": 2026}]}, {"titles": ["파더랜드", "Fatherland"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2026}]}, {"titles": ["햄넷", "Hamnet"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2026}]}, {"titles": ["휴민트"], "awards": [{"festival": "백상예술대상", "category": "여우조연상", "tier": "major", "year": 2026}]}, {"titles": ["그저 사고였을 뿐", "심플 액시던트", "It Was Just an Accident"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2025}]}, {"titles": ["드림스", "사랑을 꿈꿀 때", "Dreams"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2025}]}, {"tmdbId": 1064213, "titles": ["아노라", "Anora"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2025}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2025}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2024}]}, {"titles": ["파더 마더 시스터 브라더", "Father Mother Sister Brother"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2025}]}, {"titles": ["하얼빈", "Harbin"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2025}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2025}]}, {"titles": ["다리가 있다면 걷어찰 텐데", "If I Had Legs I'd Kick You"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2025}]}, {"tmdbId": 1013850, "titles": ["리얼 페인", "A Real Pain"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2025}]}, {"titles": ["리틀 시스터", "The Little Sister"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2025}]}, {"titles": ["메시지", "The Message"], "awards": [{"festival": "베를린 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"tmdbId": 549509, "titles": ["브루탈리스트", "The Brutalist"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2025}, {"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2024}]}, {"titles": ["블루 문", "Blue Moon"], "awards": [{"festival": "베를린 영화제", "category": "조연상", "tier": "major", "year": 2025}]}, {"titles": ["블루 트레일", "The Blue Trail"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2025}]}, {"titles": ["사운드 오브 폴링", "Sound of Falling"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"titles": ["삶의 터전", "Living the Land"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2025}]}, {"titles": ["시라트", "Sirāt", "Sirat"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2025}]}, {"titles": ["시크릿 에이전트", "The Secret Agent"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2025}]}, {"tmdbId": 1000837, "titles": ["아임 스틸 히어", "I'm Still Here"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2025}, {"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2024}]}, {"tmdbId": 974950, "titles": ["에밀리아 페레즈", "Emilia Pérez"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2025}, {"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"titles": ["영 마더스", "어린 엄마들", "Young Mothers"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2025}]}, {"tmdbId": 974576, "titles": ["콘클라베", "Conclave"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2025}]}, {"titles": ["콘티넨탈 '25", "콘티넨탈 25", "Kontinental '25"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2025}]}, {"tmdbId": 823219, "titles": ["플로우", "Flow"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2025}]}, {"tmdbId": 792307, "titles": ["가여운 것들", "Poor Things"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2024}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2023}]}, {"titles": ["다호메이", "Dahomey"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2024}]}, {"titles": ["룸 넥스트 도어", "더 룸 넥스트 도어", "The Room Next Door"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2024}]}, {"titles": ["서울의 봄", "12.12: The Day"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2024}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2024}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2024}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 872585, "titles": ["오펜하이머", "Oppenheimer"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2024}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2024}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 915935, "titles": ["추락의 해부", "Anatomy of a Fall"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2023}]}, {"tmdbId": 508883, "titles": ["그대들은 어떻게 살 것인가", "The Boy and the Heron"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2024}]}, {"titles": ["그랜드 투어", "Grand Tour"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2024}]}, {"tmdbId": 840430, "titles": ["바튼 아카데미", "The Holdovers"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2024}]}, {"titles": ["베르밀리오", "Vermiglio"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"titles": ["베이비걸", "Babygirl"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"tmdbId": 933260, "titles": ["서브스턴스", "더 서브스턴스", "The Substance"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2024}]}, {"titles": ["어 디퍼런트 맨", "A Different Man"], "awards": [{"festival": "베를린 영화제", "category": "주연상", "tier": "major", "year": 2024}]}, {"titles": ["여행자의 필요", "A Traveler's Needs"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"titles": ["우리가 빛이라 상상하는 모든 것", "All We Imagine as Light"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2024}]}, {"tmdbId": 467244, "titles": ["존 오브 인터레스트", "The Zone of Interest"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2024}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["카인즈 오브 카인드니스", "Kinds of Kindness"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2024}]}, {"titles": ["파묘", "Exhuma"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "신인남우상", "tier": "major", "year": 2024}, {"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2024}]}, {"titles": ["밀수", "Smugglers"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2023}]}, {"titles": ["아다망에서", "On the Adamant"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2023}]}, {"tmdbId": 545611, "titles": ["에브리씽 에브리웨어 올 앳 원스", "Everything Everywhere All at Once"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2023}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2023}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["올빼미", "The Night Owl"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2023}, {"festival": "청룡영화상", "category": "신인감독상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "신인감독상", "tier": "major", "year": 2023}]}, {"tmdbId": 705996, "titles": ["헤어질 결심", "Decision to Leave"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2023}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "여우주연상", "tier": "major", "year": 2023}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2022}, {"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2022}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2022}]}, {"tmdbId": 1050035, "titles": ["괴물", "Monster"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2023}]}, {"titles": ["기예르모 델 토로의 피노키오", "Guillermo del Toro's Pinocchio"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2023}]}, {"titles": ["다음 소희", "Next Sohee"], "awards": [{"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2023}, {"festival": "백상예술대상", "category": "각본상", "tier": "major", "year": 2023}]}, {"titles": ["더 웨일", "The Whale"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"titles": ["마른 풀에 관하여", "About Dry Grasses"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["사랑은 낙엽을 타고", "Fallen Leaves"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2023}]}, {"titles": ["서부 전선 이상 없다", "All Quiet on the Western Front"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2023}]}, {"titles": ["악은 존재하지 않는다", "Evil Does Not Exist"], "awards": [{"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["어파이어", "Afire"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2023}]}, {"titles": ["콘크리트 유토피아", "Concrete Utopia"], "awards": [{"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2023}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"tmdbId": 976893, "titles": ["퍼펙트 데이즈", "Perfect Days"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2023}]}, {"titles": ["프렌치 수프", "전가복", "The Taste of Things"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2023}]}, {"titles": ["프리실라", "Priscilla"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2023}]}, {"titles": ["모가디슈", "Escape from Mogadishu"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2022}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2022}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2021}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2021}]}, {"titles": ["슬픔의 삼각형", "Triangle of Sadness"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2022}]}, {"titles": ["알카라스의 여름", "Alcarràs"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2022}]}, {"titles": ["코다", "CODA"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2022}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2022}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2022}]}, {"titles": ["드라이브 마이 카", "Drive My Car"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2022}, {"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2021}]}, {"tmdbId": 736732, "titles": ["브로커", "Broker"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2022}]}, {"titles": ["소설가의 영화", "The Novelist's Film"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2022}]}, {"titles": ["이니셰린의 밴시", "The Banshees of Inisherin"], "awards": [{"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2022}, {"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2022}]}, {"titles": ["클로즈", "Close"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2022}]}, {"titles": ["타르", "TÁR"], "awards": [{"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2022}]}, {"titles": ["파워 오브 도그", "The Power of the Dog"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2022}, {"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2021}]}, {"titles": ["노매드랜드", "Nomadland"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2021}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2021}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2021}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2020}]}, {"titles": ["삼진그룹 영어토익반"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2021}]}, {"titles": ["자산어보", "The Book of Fish"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2021}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2021}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2021}]}, {"titles": ["티탄", "Titane"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2021}]}, {"titles": ["더 파더", "The Father"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2021}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2021}]}, {"tmdbId": 615643, "titles": ["미나리", "Minari"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2021}]}, {"titles": ["사랑할 땐 누구나 최악이 된다", "The Worst Person in the World"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2021}]}, {"titles": ["소울", "Soul"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2021}]}, {"titles": ["어나더 라운드", "Another Round"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2021}]}, {"titles": ["인트로덕션", "Introduction"], "awards": [{"festival": "베를린 영화제", "category": "각본상", "tier": "major", "year": 2021}]}, {"tmdbId": 496243, "titles": ["기생충", "Parasite"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2020}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2020}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2020}, {"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2020}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2019}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2019}]}, {"titles": ["남산의 부장들", "The Man Standing Next"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2020}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2020}]}, {"tmdbId": 475557, "titles": ["조커", "Joker"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2020}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2019}]}, {"titles": ["도망친 여자", "The Woman Who Ran"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2020}]}, {"titles": ["공작", "The Spy Gone North"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2019}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2018}]}, {"tmdbId": 490132, "titles": ["그린 북", "Green Book"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2019}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2019}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2019}]}, {"titles": ["로마", "Roma"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2019}, {"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2019}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2018}]}, {"titles": ["더 페이버릿: 여왕의 여자", "더 페이버릿", "The Favourite"], "awards": [{"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2019}, {"festival": "베네치아 영화제", "category": "심사위원대상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2018}]}, {"titles": ["보헤미안 랩소디", "Bohemian Rhapsody"], "awards": [{"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2019}]}, {"titles": ["스파이더맨: 뉴 유니버스", "Spider-Man: Into the Spider-Verse"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2019}]}, {"titles": ["타오르는 여인의 초상", "Portrait of a Lady on Fire"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2019}]}, {"titles": ["1987", "1987: When the Day Comes"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2018}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2018}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2018}]}, {"titles": ["남한산성", "The Fortress"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2018}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2017}]}, {"titles": ["셰이프 오브 워터: 사랑의 모양", "셰이프 오브 워터", "The Shape of Water"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2018}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2017}]}, {"titles": ["어느 가족", "Shoplifters"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2018}]}, {"titles": ["가버나움", "Capernaum"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2018}]}, {"titles": ["겟 아웃", "Get Out"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2018}]}, {"titles": ["쓰리 빌보드", "Three Billboards Outside Ebbing, Missouri"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2018}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2018}, {"festival": "베네치아 영화제", "category": "각본상", "tier": "major", "year": 2017}]}, {"titles": ["코코", "Coco"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2018}]}, {"titles": ["콜 미 바이 유어 네임", "Call Me by Your Name"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2018}]}, {"titles": ["콜드 워", "Cold War"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2018}]}, {"titles": ["곡성", "The Wailing"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2016}]}, {"titles": ["더 스퀘어", "The Square"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2017}]}, {"titles": ["문라이트", "Moonlight"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2017}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2017}]}, {"titles": ["아가씨", "The Handmaiden"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2016}]}, {"titles": ["택시운전사", "A Taxi Driver"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2017}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2017}]}, {"tmdbId": 313369, "titles": ["라라랜드", "La La Land"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 2017}, {"festival": "베네치아 영화제", "category": "여우주연상", "tier": "major", "year": 2016}]}, {"titles": ["맨체스터 바이 더 씨", "Manchester by the Sea"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2017}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2017}]}, {"titles": ["밤의 해변에서 혼자", "On the Beach at Night Alone"], "awards": [{"festival": "베를린 영화제", "category": "여우주연상", "tier": "major", "year": 2017}]}, {"titles": ["나, 다니엘 블레이크", "I, Daniel Blake"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2016}]}, {"titles": ["내부자들", "Inside Men"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2016}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2016}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2016}]}, {"titles": ["스포트라이트", "Spotlight"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2016}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2016}]}, {"titles": ["암살", "Assassination"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2016}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2015}]}, {"titles": ["베테랑", "Veteran"], "awards": [{"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2016}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2015}]}, {"titles": ["사울의 아들", "Son of Saul"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2016}, {"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2015}]}, {"titles": ["인사이드 아웃", "Inside Out"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2016}]}, {"titles": ["디판", "Dheepan"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2015}]}, {"titles": ["버드맨", "Birdman"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2015}, {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2015}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2015}]}, {"titles": ["택시", "Taxi"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2015}]}, {"titles": ["보이후드", "Boyhood"], "awards": [{"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2015}, {"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2014}]}, {"tmdbId": 244786, "titles": ["위플래쉬", "Whiplash"], "awards": [{"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2015}]}, {"titles": ["캐롤", "Carol"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2015}]}, {"titles": ["노예 12년", "12 Years a Slave"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2014}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2014}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2014}]}, {"titles": ["백일염화", "Black Coal, Thin Ice"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2014}, {"festival": "베를린 영화제", "category": "남우주연상", "tier": "major", "year": 2014}]}, {"titles": ["변호인", "The Attorney"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2014}, {"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2014}, {"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2014}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2014}]}, {"titles": ["윈터 슬립", "Winter Sleep"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2014}]}, {"titles": ["그녀", "Her"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2014}]}, {"titles": ["그랜드 부다페스트 호텔", "The Grand Budapest Hotel"], "awards": [{"festival": "베를린 영화제", "category": "심사위원대상", "tier": "major", "year": 2014}]}, {"titles": ["가장 따뜻한 색, 블루", "Blue Is the Warmest Colour"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2013}]}, {"titles": ["광해, 왕이 된 남자", "Masquerade"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2013}]}, {"titles": ["소원", "Hope"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2013}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2013}]}, {"titles": ["아무르", "Amour"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2013}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2012}]}, {"titles": ["인사이드 르윈", "Inside Llewyn Davis"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2013}]}, {"titles": ["씨민과 나데르의 별거", "A Separation"], "awards": [{"festival": "아카데미 시상식", "category": "국제장편영화상", "tier": "major", "year": 2012}, {"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2011}]}, {"titles": ["피에타", "Pietà"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2012}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2012}]}, {"titles": ["더 헌트", "The Hunt"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2012}]}, {"titles": ["마스터", "The Master"], "awards": [{"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2012}, {"festival": "베네치아 영화제", "category": "남우주연상", "tier": "major", "year": 2012}]}, {"titles": ["부당거래", "The Unjust"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2011}, {"festival": "청룡영화상", "category": "각본상", "tier": "major", "year": 2011}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2011}]}, {"titles": ["아저씨", "The Man from Nowhere"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2011}]}, {"titles": ["트리 오브 라이프", "The Tree of Life"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2011}]}, {"titles": ["드라이브", "Drive"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2011}]}, {"titles": ["국가대표", "Take Off"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2010}]}, {"titles": ["의형제", "Secret Reunion"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2010}]}, {"titles": ["시", "Poetry"], "awards": [{"festival": "칸 영화제", "category": "각본상", "tier": "major", "year": 2010}]}, {"titles": ["마더", "Mother"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2009}]}, {"titles": ["박쥐", "Thirst"], "awards": [{"festival": "칸 영화제", "category": "심사위원상", "tier": "major", "year": 2009}]}, {"tmdbId": 6977, "titles": ["노인을 위한 나라는 없다", "No Country for Old Men"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2008}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 2008}]}, {"titles": ["데어 윌 비 블러드", "There Will Be Blood"], "awards": [{"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 2008}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2008}]}, {"titles": ["4개월, 3주... 그리고 2일", "4개월 3주 그리고 2일", "4 Months, 3 Weeks and 2 Days"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2007}]}, {"tmdbId": 1255, "titles": ["괴물", "The Host"], "awards": [{"festival": "백상예술대상", "category": "영화 작품상", "tier": "top", "year": 2007}, {"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2006}]}, {"titles": ["디파티드", "The Departed"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2007}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2007}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2007}]}, {"titles": ["색, 계", "색계", "Lust, Caution"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2007}]}, {"titles": ["밀양", "Secret Sunshine"], "awards": [{"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2007}]}, {"titles": ["브로크백 마운틴", "Brokeback Mountain"], "awards": [{"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2006}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2006}, {"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 2005}]}, {"titles": ["친절한 금자씨", "Lady Vengeance"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2005}, {"festival": "청룡영화상", "category": "여우주연상", "tier": "major", "year": 2005}]}, {"tmdbId": 38, "titles": ["이터널 선샤인", "Eternal Sunshine of the Spotless Mind"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2005}]}, {"titles": ["반지의 제왕: 왕의 귀환", "The Lord of the Rings: The Return of the King"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2004}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2004}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2004}]}, {"tmdbId": 670, "titles": ["올드보이", "Oldboy"], "awards": [{"festival": "칸 영화제", "category": "심사위원대상", "tier": "major", "year": 2004}, {"festival": "백상예술대상", "category": "감독상", "tier": "major", "year": 2004}, {"festival": "백상예술대상", "category": "남우주연상", "tier": "major", "year": 2004}, {"festival": "청룡영화상", "category": "감독상", "tier": "major", "year": 2003}, {"festival": "청룡영화상", "category": "남우주연상", "tier": "major", "year": 2003}]}, {"titles": ["봄여름가을겨울 그리고 봄", "Spring, Summer, Fall, Winter... and Spring"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2003}]}, {"titles": ["살인의 추억", "Memories of Murder"], "awards": [{"festival": "백상예술대상", "category": "영화 대상", "tier": "top", "year": 2003}]}, {"tmdbId": 129, "titles": ["센과 치히로의 행방불명", "Spirited Away"], "awards": [{"festival": "아카데미 시상식", "category": "장편애니메이션상", "tier": "major", "year": 2003}, {"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2002}]}, {"titles": ["시카고", "Chicago"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2003}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2003}]}, {"titles": ["피아니스트", "The Pianist"], "awards": [{"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2003}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2003}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2002}]}, {"titles": ["뷰티풀 마인드", "A Beautiful Mind"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2002}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 2002}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 2002}, {"festival": "아카데미 시상식", "category": "여우조연상", "tier": "major", "year": 2002}]}, {"titles": ["오아시스", "Oasis"], "awards": [{"festival": "베네치아 영화제", "category": "감독상", "tier": "major", "year": 2002}, {"festival": "베네치아 영화제", "category": "신인연기상", "tier": "major", "year": 2002}]}, {"titles": ["취화선", "Chi-hwa-seon"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 2002}]}, {"titles": ["글래디에이터", "Gladiator"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 2001}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 2001}]}, {"titles": ["공동경비구역 JSA", "Joint Security Area"], "awards": [{"festival": "청룡영화상", "category": "최우수작품상", "tier": "top", "year": 2000}]}, {"titles": ["매그놀리아", "Magnolia"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 2000}]}, {"titles": ["어둠 속의 댄서", "Dancer in the Dark"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 2000}, {"festival": "칸 영화제", "category": "여우주연상", "tier": "major", "year": 2000}]}, {"tmdbId": 843, "titles": ["화양연화", "In the Mood for Love"], "awards": [{"festival": "칸 영화제", "category": "남우주연상", "tier": "major", "year": 2000}]}, {"titles": ["타이타닉", "Titanic"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1998}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1998}]}, {"titles": ["해피 투게더", "Happy Together"], "awards": [{"festival": "칸 영화제", "category": "감독상", "tier": "major", "year": 1997}]}, {"titles": ["센스 앤 센서빌리티", "Sense and Sensibility"], "awards": [{"festival": "베를린 영화제", "category": "황금곰상", "tier": "top", "year": 1996}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1996}]}, {"titles": ["펄프 픽션", "Pulp Fiction"], "awards": [{"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 1995}, {"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1994}]}, {"titles": ["포레스트 검프", "Forrest Gump"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1995}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1995}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1995}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1995}]}, {"titles": ["쉰들러 리스트", "Schindler's List"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1994}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1994}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1994}]}, {"titles": ["패왕별희", "패왕별희 디 오리지널", "Farewell My Concubine"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1993}]}, {"titles": ["양들의 침묵", "The Silence of the Lambs"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1992}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1992}, {"festival": "아카데미 시상식", "category": "여우주연상", "tier": "major", "year": 1992}, {"festival": "베를린 영화제", "category": "감독상", "tier": "major", "year": 1991}]}, {"titles": ["비정성시", "A City of Sadness"], "awards": [{"festival": "베네치아 영화제", "category": "황금사자상", "tier": "top", "year": 1989}]}, {"titles": ["지옥의 묵시록", "Apocalypse Now"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1979}]}, {"titles": ["택시 드라이버", "Taxi Driver"], "awards": [{"festival": "칸 영화제", "category": "황금종려상", "tier": "top", "year": 1976}]}, {"titles": ["대부 2", "대부2", "The Godfather Part II"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1975}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1975}, {"festival": "아카데미 시상식", "category": "감독상", "tier": "major", "year": 1975}, {"festival": "아카데미 시상식", "category": "남우조연상", "tier": "major", "year": 1975}]}, {"titles": ["대부", "The Godfather"], "awards": [{"festival": "아카데미 시상식", "category": "작품상", "tier": "top", "year": 1973}, {"festival": "아카데미 시상식", "category": "각색상", "tier": "major", "year": 1973}, {"festival": "아카데미 시상식", "category": "남우주연상", "tier": "major", "year": 1973}]}];
 
     const DEFAULT_THEATERS = [
   {
@@ -5351,6 +5347,9 @@
         ? saved.schedTheaters.filter((id) => THEATERS.some((t) => t.id === id))
         : [],
       schedModalTheaterQuery: '',
+      schedInlineDistrictOpen: false,
+      schedInlineDistrictTab: '서울',
+      schedInlineDistrictQuery: '',
       schedTheaterKeyword: '',
       schedSearchOpen: false,
       schedExpandedMovies: {},
@@ -5379,10 +5378,6 @@
 
       // 통합 지역·구·세부 영화관 선택 모달 타겟 ('movies' | 'schedule' | 'special' | 'detail')
       regionModalTarget: 'schedule',
-      districtModalTarget: 'schedule',
-      districtModalTemp: [],
-      districtModalTab: '서울',
-      districtModalQuery: '',
       myRegionModalTab: '서울',
       myRegionModalQuery: '',
 
@@ -5743,14 +5738,24 @@
       }
 
       // 2순위: 한국어 개봉명 / 원제 정규화 일치
-      const candidateKeys = Array.from(new Set([normTitleKey(title), normTitleKey(origTitle)].filter(Boolean)));
+      const normKo = normTitleKey(title);
+      const normOrig = normTitleKey(origTitle);
+      const hasDistinctForeignOrig = Boolean(
+        normOrig && normOrig.length >= 5 && /[a-z]/i.test(origTitle) && normOrig !== normKo
+      );
+      const candidateKeys = Array.from(new Set([normKo, normOrig].filter(Boolean)));
       let candidates = [];
       candidateKeys.forEach((k) => {
         (idx.byNormTitle.get(k) || []).forEach((entry) => {
           // 영화에 TMDB ID가 있고 카탈로그 항목에도 다른 TMDB ID가 명시되어 있으면 다른 영화이므로 제외
           if (tmdbId && entry.tmdbId && entry.tmdbId !== tmdbId) return;
-          // TMDB 원 개봉연도가 있는 신작의 경우, 제작 훨씬 이전의 동명 옛날 영화 수상 내역 오매칭 방지
-          if (tmdbId && relYear > 1900) {
+          const entryNormSet = new Set((entry.titles || []).map((t) => normTitleKey(t)).filter(Boolean));
+          const dualTitleExactMatch = Boolean(
+            hasDistinctForeignOrig && normKo && entryNormSet.has(normKo) && entryNormSet.has(normOrig)
+          );
+          // 한국어 제목+외국어 원제가 동시에 일치하는 재개봉작은 KR 재개봉일(2026 등) 상태에서도 수상 내역 보존,
+          // 단일 제목만 일치하는 경우에는 동명이작 오매칭 방지를 위해 개봉연도 범위를 엄격히 검증
+          if (tmdbId && relYear > 1900 && !dualTitleExactMatch) {
             const maxAwYear = Math.max(...entry.awards.map((a) => a.year));
             if (maxAwYear < relYear - 1 || Math.min(...entry.awards.map((a) => a.year)) > relYear + 3) return;
           }
@@ -5807,12 +5812,20 @@
     }
 
     function lookupAwardMatchedTmdbId(movie) {
-      if (!movie || movie.tmdbId) return movie?.tmdbId || null;
+      if (!movie) return null;
+      if (movie.tmdbId) return Number(movie.tmdbId) || null;
       const idx = getAwardIndex();
-      const k = normTitleKey(movie.title);
-      if (!k) return null;
-      const entries = (idx.byNormTitle.get(k) || []).filter((e) => e.tmdbId);
-      return entries.length === 1 ? entries[0].tmdbId : null;
+      const keys = Array.from(
+        new Set([normTitleKey(movie.title), normTitleKey(movie.originalTitle || '')].filter(Boolean))
+      );
+      if (keys.length === 0) return null;
+      const matchedIds = new Set();
+      keys.forEach((k) => {
+        (idx.byNormTitle.get(k) || []).forEach((e) => {
+          if (e && e.tmdbId) matchedIds.add(Number(e.tmdbId));
+        });
+      });
+      return matchedIds.size === 1 ? Array.from(matchedIds)[0] : null;
     }
 
     // =========================================================================
@@ -5826,6 +5839,9 @@
     const SCANNED_THEATER_DATES = new Map(); // `${date}_${tid}` -> { open: boolean, movieCounts: Map<normKey, number> }
     const COVERED_THEATERS_BY_DATE = new Map(); // dateYmd -> Set<tid>
     const ATTEMPTED_SCOPES_BY_DATE = new Map(); // dateYmd -> Set<'seoul'|'gyeonggi'>
+    const ATTEMPTED_THEATERS_BY_DATE = new Map(); // dateYmd -> Set<tid>
+    const INFLIGHT_FETCH_SEQ_BY_DATE = new Map(); // dateYmd -> number
+    let _liveFetchSeqCounter = 0;
     const PENDING_RESCOPE_DATES = new Set(); // 로딩 도중 지역(서울<->경기) 전환 시 후속 로드 예약
     const INFLIGHT_DATE_CHUNKS = new Map(); // dateYmd -> AbortController
     let _activeMultiDateScanCtrl = null;
@@ -6076,10 +6092,6 @@
       if (state.detailTheaters.length === 0) return candidates;
       const pickedSet = new Set(state.detailTheaters);
       return candidates.filter((th) => pickedSet.has(th.id));
-    }
-
-    function getCandidateTheatersForScheduleScope() {
-      return getCandidateTheatersForScope('schedule');
     }
 
     function pruneSchedTheatersToScope() {
@@ -6373,7 +6385,13 @@
           AWARD_WINNERS_CATALOG = data.items;
           AWARD_INDEX_CACHE = null;
           syncMovieFormatsFromShowtimes();
+          MOVIES.forEach((m) => {
+            if (m && movieNeedsOriginalYearCheck(m)) {
+              m._hydrateAttempts = 0;
+            }
+          });
           renderAll();
+          scheduleBackgroundLiveMovieHydration();
         }
       } catch (e) {}
     }
@@ -6389,40 +6407,124 @@
       });
     }
 
-    const _posterHydratingIds = new Set();
+    function applyVerifiedOriginalReleaseDate(mv, origDateStr) {
+      if (!mv || !origDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(origDateStr))) return false;
+      const origYear = Number(String(origDateStr).slice(0, 4));
+      if (!Number.isFinite(origYear) || origYear < 1900) return false;
+      const curYear = Number(getTodayYmd().slice(0, 4));
+      let touched = false;
+
+      if (mv.releaseDate && mv.releaseDate !== origDateStr && !mv.krReleaseDate) {
+        mv.krReleaseDate = mv.releaseDate;
+      }
+      if (mv.releaseDate !== origDateStr) {
+        mv.releaseDate = origDateStr;
+        touched = true;
+      }
+      if (origYear <= curYear - 2 && !mv.isRerelease) {
+        mv.isRerelease = true;
+        touched = true;
+      }
+      mv._origDateChecked = true;
+      const nextAwards = lookupAwardsForMovie(mv);
+      if (nextAwards.length > 0 && (!Array.isArray(mv.awards) || mv.awards.length !== nextAwards.length)) {
+        mv.awards = nextAwards;
+        touched = true;
+      }
+      return touched;
+    }
+
+    function movieNeedsOriginalYearCheck(m) {
+      if (!m || m._origDateChecked) return false;
+      const curYear = Number(getTodayYmd().slice(0, 4));
+      const relYear = Number(String(m.releaseDate || '').slice(0, 4));
+      if (relYear > 1900 && relYear <= curYear - 2) return false;
+      if (Array.isArray(m.awards) && m.awards.length > 0) {
+        const maxAwYear = Math.max(...m.awards.map((a) => Number(a.year) || 0));
+        if (maxAwYear > 1900 && maxAwYear <= curYear - 2) return true;
+      }
+      const matchedTmdb = lookupAwardMatchedTmdbId(m);
+      if (matchedTmdb && !m.tmdbId) return true;
+      if (m.tmdbId && Number(m.voteCount || 0) >= 800) return true;
+      return false;
+    }
+
+    const _posterInflightIds = new Set();
+    function canAttemptMovieHydration(m) {
+      if (!m || !m.id || _posterInflightIds.has(m.id)) return false;
+      const needsWork = !m.posterUrl || movieNeedsOriginalYearCheck(m);
+      if (!needsWork) return false;
+      return Number(m._hydrateAttempts || 0) < 2;
+    }
+
     async function hydrateMissingAwardPosters(movieList) {
       if (!isClubUnlocked() || location.protocol === 'file:' || !Array.isArray(movieList)) return;
+      const curYear = Number(getTodayYmd().slice(0, 4));
       const targets = movieList
-        .filter((m) => m && !m.posterUrl && !_posterHydratingIds.has(m.id))
+        .filter((m) => canAttemptMovieHydration(getMovie(m?.id) || m))
         .slice(0, 10);
       if (targets.length === 0) return;
 
       let changed = false;
       await Promise.all(
         targets.map(async (mv) => {
-          _posterHydratingIds.add(mv.id);
+          const realMv = getMovie(mv.id) || mv;
+          _posterInflightIds.add(mv.id);
+          realMv._hydrateAttempts = Number(realMv._hydrateAttempts || 0) + 1;
           try {
-            const realMv = getMovie(mv.id) || mv;
             const knownTmdb = realMv.tmdbId || lookupAwardMatchedTmdbId(realMv);
             if (knownTmdb) {
               const r = await fetch(`/api/tmdb?path=movie/${encodeURIComponent(knownTmdb)}&append_to_response=credits`);
               if (r.ok) {
                 const det = await r.json();
-                if (det && det.poster_path) {
+                if (det && det.id) {
                   realMv.tmdbId = det.id || knownTmdb;
-                  realMv.posterUrl = `https://image.tmdb.org/t/p/w500${det.poster_path}`;
-                  if (det.release_date) realMv.releaseDate = det.release_date;
-                  if (det.vote_average > 0) realMv.score = Math.max(60, Math.min(99, Math.round(Number(det.vote_average) * 10)));
+                  if (det.original_title && !realMv.originalTitle) {
+                    realMv.originalTitle = String(det.original_title).trim();
+                  }
+                  if (det.poster_path && !realMv.posterUrl) {
+                    realMv.posterUrl = `https://image.tmdb.org/t/p/w500${det.poster_path}`;
+                    changed = true;
+                  }
+                  if (det.release_date && applyVerifiedOriginalReleaseDate(realMv, det.release_date)) {
+                    changed = true;
+                  } else {
+                    realMv._origDateChecked = true;
+                  }
+                  if (det.runtime && det.runtime > 30 && !realMv._realRuntime) {
+                    realMv.runtime = det.runtime;
+                    realMv._realRuntime = true;
+                    changed = true;
+                  }
+                  if (det.overview && det.overview.trim().length > 10 && !realMv.tagline) {
+                    realMv.tagline = det.overview.trim();
+                  }
+                  if (det.vote_average > 0 && !realMv.score) {
+                    realMv.score = Math.max(60, Math.min(99, Math.round(Number(det.vote_average) * 10)));
+                    changed = true;
+                  }
                   if (Array.isArray(det.genres) && det.genres.length > 0) {
-                    realMv.genres = det.genres.map((g) => g.name).filter(Boolean).slice(0, 3);
+                    const gList = det.genres.map((g) => g.name).filter(Boolean).slice(0, 3);
+                    if (gList.length > 0 && (!realMv.genres || realMv.genres[0] === '상영작')) {
+                      realMv.genres = gList;
+                      changed = true;
+                    }
                   }
                   const dirs = (det.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
-                  if (dirs.length > 0) realMv.director = dirs.slice(0, 2).join(', ');
-                  changed = true;
-                  return;
+                  if (dirs.length > 0 && !realMv.director) {
+                    realMv.director = dirs.slice(0, 2).join(', ');
+                    changed = true;
+                  }
+                  const casts = (det.credits?.cast || []).slice(0, 5).map((c) => (c.character ? `${c.name}(${c.character})` : c.name));
+                  if (casts.length > 0 && !realMv.cast) {
+                    realMv.cast = casts.join(', ');
+                  }
+                  realMv._creditsLoaded = true;
+                  if (realMv.posterUrl) return;
                 }
               }
             }
+
             const cleanQueryTitle = String(realMv.title || '').replace(/\([^)]*\)/g, '').trim() || realMv.title;
             const queries = Array.from(new Set([cleanQueryTitle, realMv.title].filter(Boolean)));
             for (const qText of queries) {
@@ -6430,30 +6532,109 @@
               if (!sr.ok) continue;
               const sdata = await sr.json();
               const targetNorm = normTitleKey(realMv.title);
-              const hit = (sdata?.results || []).find(
-                (x) => x && x.poster_path && (normTitleKey(x.title) === targetNorm || normTitleKey(x.original_title) === targetNorm)
+              const exactMatches = (sdata?.results || []).filter(
+                (x) => x && (normTitleKey(x.title) === targetNorm || normTitleKey(x.original_title) === targetNorm)
               );
-              if (hit && hit.poster_path) {
-                realMv.tmdbId = realMv.tmdbId || hit.id;
-                realMv.posterUrl = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
-                if (hit.release_date && (!realMv.releaseDate || realMv.releaseDate === DATES[0]?.code)) {
-                  realMv.releaseDate = hit.release_date;
+              const posterMatches = exactMatches.filter((x) => x.poster_path);
+              if (posterMatches.length === 0) continue;
+
+              const awardsArr = Array.isArray(realMv.awards) && realMv.awards.length > 0
+                ? realMv.awards
+                : lookupAwardsForMovie(realMv);
+              const hasRecentHomonym = exactMatches.some((x) => {
+                const y = Number(String(x.release_date || '').slice(0, 4));
+                return y >= curYear - 1 && y <= curYear + 1;
+              });
+
+              let chosenHit = null;
+              let allowOverwriteReleaseDate = false;
+
+              if (awardsArr.length > 0) {
+                const minAwYear = Math.min(...awardsArr.map((a) => Number(a.year) || 9999));
+                const awardAligned = posterMatches
+                  .filter((x) => {
+                    const y = Number(String(x.release_date || '').slice(0, 4));
+                    return y > 1900 && y >= minAwYear - 3 && y <= minAwYear + 1;
+                  })
+                  .sort((a, b) => Number(b.vote_count || 0) - Number(a.vote_count || 0));
+                if (awardAligned.length > 0) {
+                  chosenHit = awardAligned[0];
+                  allowOverwriteReleaseDate = true;
                 }
-                if (hit.vote_average > 0 && !realMv.score) {
-                  realMv.score = Math.max(60, Math.min(99, Math.round(Number(hit.vote_average) * 10)));
+              }
+
+              if (!chosenHit) {
+                const curRelYear = Number(String(realMv.releaseDate || '').slice(0, 4));
+                if (hasRecentHomonym && curRelYear >= curYear - 1) {
+                  // 동명의 최신 개봉작 후보가 존재하면 최신작을 우선 매칭하고 기존 개봉연도를 절대 옛날 영화로 덮어쓰지 않음
+                  const recentPosterHits = posterMatches.filter((x) => {
+                    const y = Number(String(x.release_date || '').slice(0, 4));
+                    return y >= curYear - 1 && y <= curYear + 1;
+                  });
+                  chosenHit = recentPosterHits[0] || posterMatches[0];
+                  allowOverwriteReleaseDate = false;
+                } else if (!hasRecentHomonym && posterMatches.length === 1 && Number(posterMatches[0].vote_count || 0) >= 150) {
+                  // TMDB에 동일 제목 최신작이 0건이고 정확히 단일 명작(투표수 150+)만 존재할 때에만 원 개봉연도 복원
+                  chosenHit = posterMatches[0];
+                  allowOverwriteReleaseDate = true;
+                } else {
+                  chosenHit = posterMatches[0];
+                  allowOverwriteReleaseDate = false;
                 }
-                if (Array.isArray(hit.genre_ids) && hit.genre_ids.length > 0) {
-                  const gNames = hit.genre_ids.map((gid) => TMDB_GENRE_KR[gid]).filter(Boolean);
-                  if (gNames.length > 0) realMv.genres = Array.from(new Set(gNames)).slice(0, 3);
+              }
+
+              if (chosenHit && chosenHit.poster_path) {
+                realMv.tmdbId = realMv.tmdbId || chosenHit.id;
+                if (chosenHit.original_title && !realMv.originalTitle) {
+                  realMv.originalTitle = String(chosenHit.original_title).trim();
+                }
+                if (!realMv.posterUrl) {
+                  realMv.posterUrl = `https://image.tmdb.org/t/p/w500${chosenHit.poster_path}`;
+                }
+                if (allowOverwriteReleaseDate && chosenHit.release_date) {
+                  applyVerifiedOriginalReleaseDate(realMv, chosenHit.release_date);
+                } else if (chosenHit.release_date && (!realMv.releaseDate || realMv.releaseDate === DATES[0]?.code)) {
+                  realMv.releaseDate = chosenHit.release_date;
+                }
+                realMv._origDateChecked = true;
+                if (chosenHit.vote_average > 0 && !realMv.score) {
+                  realMv.score = Math.max(60, Math.min(99, Math.round(Number(chosenHit.vote_average) * 10)));
+                }
+                if (Array.isArray(chosenHit.genre_ids) && chosenHit.genre_ids.length > 0) {
+                  const gNames = chosenHit.genre_ids.map((gid) => TMDB_GENRE_KR[gid]).filter(Boolean);
+                  if (gNames.length > 0 && (!realMv.genres || realMv.genres[0] === '상영작')) {
+                    realMv.genres = Array.from(new Set(gNames)).slice(0, 3);
+                  }
                 }
                 changed = true;
                 break;
               }
             }
-          } catch (e) {}
+          } catch (e) {
+          } finally {
+            _posterInflightIds.delete(mv.id);
+          }
         })
       );
-      if (changed) renderAll();
+      if (changed) {
+        renderAll();
+        if (!document.getElementById('movieDetailModal').classList.contains('hidden')) {
+          renderMovieDetailModalBody();
+        }
+      }
+    }
+
+    let _bgLiveMovieHydrateTimer = null;
+    function scheduleBackgroundLiveMovieHydration() {
+      if (_bgLiveMovieHydrateTimer) clearTimeout(_bgLiveMovieHydrateTimer);
+      _bgLiveMovieHydrateTimer = setTimeout(() => {
+        _bgLiveMovieHydrateTimer = null;
+        if (!isClubUnlocked() || location.protocol === 'file:') return;
+        const candidates = MOVIES.filter((m) => canAttemptMovieHydration(m)).slice(0, 8);
+        if (candidates.length > 0) {
+          hydrateMissingAwardPosters(candidates);
+        }
+      }, 220);
     }
 
     function getCollectedShowtimesForMovie(movieId) {
@@ -6568,6 +6749,7 @@
           if (k) byNorm.set(k, nm.id);
         });
         MOVIES = Array.from(byId.values());
+        scheduleBackgroundLiveMovieHydration();
       }
     }
 
@@ -6671,21 +6853,13 @@
       return 'seoul';
     }
 
-    function getActivePriorityTheaters(regionScope) {
-      let pool = THEATERS.filter((t) => {
-        if (regionScope === 'seoul') return t.region === '서울';
-        if (regionScope === 'gyeonggi') return t.region === '경기';
-        return true;
-      });
-      // 현재 선택된 세부 영화관 / 구·시 / 내 지역 / 관심 영화관을 맨 앞으로 정렬하여 첫 4개 청크가 0.3초 만에 화면에 뜨게 함
+    function sortTheatersByUserPriority(list) {
       const prioDistricts = new Set([
         ...state.myRegion.districts,
         ...state.movieDistricts,
         ...state.schedDistricts,
         ...state.specDistricts,
-        ...state.detailDistricts,
-        ...(ALL_DISTRICTS.includes(state.detailRegion) ? [state.detailRegion] : []),
-        ...(ALL_DISTRICTS.includes(state.schedRegion) ? [state.schedRegion] : [])
+        ...state.detailDistricts
       ]);
       const favSet = new Set(state.favTheaters);
       const pickedSet = new Set([
@@ -6694,12 +6868,80 @@
         ...(state.specTheaters || []),
         ...(state.detailTheaters || [])
       ]);
-      pool.sort((a, b) => {
+      return [...list].sort((a, b) => {
         const pa = (pickedSet.has(a.id) ? 8 : 0) + (favSet.has(a.id) ? 4 : 0) + (prioDistricts.has(a.district) ? 2 : 0);
         const pb = (pickedSet.has(b.id) ? 8 : 0) + (favSet.has(b.id) ? 4 : 0) + (prioDistricts.has(b.district) ? 2 : 0);
         return pb - pa;
       });
-      return pool;
+    }
+
+    function getActivePriorityTheaters(regionScope) {
+      const pool = THEATERS.filter((t) => {
+        if (regionScope === 'seoul') return t.region === '서울';
+        if (regionScope === 'gyeonggi') return t.region === '경기';
+        return true;
+      });
+      return sortTheatersByUserPriority(pool);
+    }
+
+    function getScopedStreamingTheatersForDate(dateCode, regionScope) {
+      const scopedMap = new Map();
+      let hasExplicitScope = false;
+
+      if (isDetailModalInContext() && state.detailDate === dateCode) {
+        hasExplicitScope = true;
+        getTargetTheatersForDetail().forEach((t) => {
+          if (t) scopedMap.set(t.id, t);
+        });
+      }
+      if (state.activeTab === 'schedule' && state.schedDate === dateCode) {
+        hasExplicitScope = true;
+        getTargetTheatersForSchedule().forEach((t) => {
+          if (t) scopedMap.set(t.id, t);
+        });
+      } else if (state.activeTab === 'special' && state.specDate === dateCode) {
+        hasExplicitScope = true;
+        getTargetTheatersForSpecial().forEach((t) => {
+          if (t) scopedMap.set(t.id, t);
+        });
+      } else if (
+        state.activeTab === 'movies' &&
+        (isScopeRegionFiltered('movies') || state.movieOnlyInScope) &&
+        (state.schedDate || DATES[0]?.code) === dateCode
+      ) {
+        hasExplicitScope = true;
+        getTargetTheatersForMovies().forEach((t) => {
+          if (t) scopedMap.set(t.id, t);
+        });
+      } else if (state.activeTab === 'my') {
+        const likedSnaps = Object.values(state.likedShowtimeSnapshots || {}).filter((s) => s && s.date === dateCode);
+        if (likedSnaps.length > 0) {
+          hasExplicitScope = true;
+          likedSnaps.forEach((s) => {
+            const th = getTheater(s.theaterId);
+            if (th) scopedMap.set(th.id, th);
+          });
+        }
+      }
+
+      if (hasExplicitScope && scopedMap.size > 0) {
+        return sortTheatersByUserPriority(Array.from(scopedMap.values()));
+      }
+      return getActivePriorityTheaters(regionScope);
+    }
+
+    function hasUncoveredStreamingTargets(dateCode, regionScope, targetPool) {
+      if (!SHOWTIME_DATE_CACHE.has(dateCode)) return true;
+      const attemptedScopes = ATTEMPTED_SCOPES_BY_DATE.get(dateCode);
+      const baseDone = attemptedScopes
+        ? regionScope === 'all'
+          ? attemptedScopes.has('seoul') && attemptedScopes.has('gyeonggi')
+          : attemptedScopes.has(regionScope)
+        : false;
+      if (!baseDone) return true;
+      const covSet = COVERED_THEATERS_BY_DATE.get(dateCode) || new Set();
+      const attemptedTheaters = ATTEMPTED_THEATERS_BY_DATE.get(dateCode) || new Set();
+      return targetPool.some((t) => t && t.theaCd && !covSet.has(t.id) && !attemptedTheaters.has(t.id));
     }
 
     async function fetchLiveShowtimesForDate(dateCode, forceRefresh = false) {
@@ -6709,35 +6951,59 @@
       }
 
       const regionScope = determineNeededRegionScope();
-      const targetPool = getActivePriorityTheaters(regionScope);
+      const targetPool = getScopedStreamingTheatersForDate(dateCode, regionScope);
+
       if (forceRefresh) {
+        if (INFLIGHT_DATE_CHUNKS.has(dateCode)) {
+          INFLIGHT_DATE_CHUNKS.get(dateCode).abort();
+          INFLIGHT_DATE_CHUNKS.delete(dateCode);
+        }
         COVERED_THEATERS_BY_DATE.delete(dateCode);
         ATTEMPTED_SCOPES_BY_DATE.delete(dateCode);
+        ATTEMPTED_THEATERS_BY_DATE.delete(dateCode);
         SHOWTIME_DATE_CACHE.delete(dateCode);
       }
+
       if (!ATTEMPTED_SCOPES_BY_DATE.has(dateCode)) {
         ATTEMPTED_SCOPES_BY_DATE.set(dateCode, new Set());
       }
+      if (!ATTEMPTED_THEATERS_BY_DATE.has(dateCode)) {
+        ATTEMPTED_THEATERS_BY_DATE.set(dateCode, new Set());
+      }
+      if (!COVERED_THEATERS_BY_DATE.has(dateCode)) {
+        COVERED_THEATERS_BY_DATE.set(dateCode, new Set());
+      }
+
       const attemptedScopes = ATTEMPTED_SCOPES_BY_DATE.get(dateCode);
-      const scopeAlreadyDone =
-        regionScope === 'all'
-          ? attemptedScopes.has('seoul') && attemptedScopes.has('gyeonggi')
-          : attemptedScopes.has(regionScope);
+      const attemptedTheaters = ATTEMPTED_THEATERS_BY_DATE.get(dateCode);
+      const covSet = COVERED_THEATERS_BY_DATE.get(dateCode);
 
-      if (!forceRefresh && SHOWTIME_DATE_CACHE.has(dateCode) && scopeAlreadyDone) {
+      if (!forceRefresh && !hasUncoveredStreamingTargets(dateCode, regionScope, targetPool)) {
         return SHOWTIME_DATE_CACHE.get(dateCode) || [];
       }
+
+      // 이미 스트리밍 중인 날짜에서 사용자가 다른 지역(예: 서울 -> 경기)이나 다른 범위로 전환한 경우:
+      // 불필요해진 기존 KOBIS 청크를 즉시 중단(abort)하고 새 범위 로드로 바로 선점
       if (LIVE_API_STATE.loadingDates.has(dateCode) && !forceRefresh) {
-        PENDING_RESCOPE_DATES.add(dateCode);
-        return SHOWTIME_DATE_CACHE.get(dateCode) || [];
+        if (INFLIGHT_DATE_CHUNKS.has(dateCode)) {
+          INFLIGHT_DATE_CHUNKS.get(dateCode).abort();
+          INFLIGHT_DATE_CHUNKS.delete(dateCode);
+        } else {
+          PENDING_RESCOPE_DATES.add(dateCode);
+          return SHOWTIME_DATE_CACHE.get(dateCode) || [];
+        }
       }
 
-      if (regionScope === 'all') {
-        attemptedScopes.add('seoul');
-        attemptedScopes.add('gyeonggi');
-      } else {
-        attemptedScopes.add(regionScope);
-      }
+      const mySeq = ++_liveFetchSeqCounter;
+      INFLIGHT_FETCH_SEQ_BY_DATE.set(dateCode, mySeq);
+
+      const needBaseFetch =
+        forceRefresh ||
+        !SHOWTIME_DATE_CACHE.has(dateCode) ||
+        (regionScope === 'all'
+          ? !attemptedScopes.has('seoul') || !attemptedScopes.has('gyeonggi')
+          : !attemptedScopes.has(regionScope));
+
       LIVE_API_STATE.loadingDates.add(dateCode);
       LIVE_API_STATE.errorsByDate.delete(dateCode);
       updateClockAndHeaderBadges();
@@ -6745,78 +7011,103 @@
 
       try {
         const customRemote = (state.settings.remoteJsonUrl || '').trim();
-        let endpoint = `/api/showtimes?date=${encodeURIComponent(dateCode)}&region=${encodeURIComponent(regionScope)}`;
-        if (/^https:\/\//i.test(customRemote)) {
-          const u = new URL(customRemote);
-          if (!u.pathname.endsWith('.json')) u.searchParams.set('date', dateCode);
-          endpoint = u.toString();
-        } else if (location.protocol === 'file:') {
-          throw new Error('로컬 파일 환경에서는 설정에서 시간표 JSON을 불러와 주세요.');
-        }
-
-        const resp = await fetch(endpoint, { cache: 'no-cache' });
-        const data = await resp.json().catch(() => null);
-        if (!resp.ok || (data && data.ok === false)) {
-          throw new Error((data && data.error) || `HTTP ${resp.status}`);
-        }
-
-        const extracted = extractDatasetFromPayload(data, dateCode);
-        const rawList = extracted ? extracted.showtimes : [];
-        mergeLiveCatalogMetadata({
-          theaters: extracted?.theaters || [],
-          movies: extracted?.movies || []
-        });
-
-        const dateFiltered = rawList.some((s) => s.date === dateCode)
-          ? rawList.filter((s) => s.date === dateCode)
-          : rawList;
-
-        relinkShowtimesToMovies(dateFiltered);
-        const prevCached = SHOWTIME_DATE_CACHE.get(dateCode) || [];
-        const mergedInitial = mergeAndDedupShowtimesList([...prevCached, ...dateFiltered]);
-        SHOWTIME_DATE_CACHE.set(dateCode, mergedInitial);
-
-        if (!COVERED_THEATERS_BY_DATE.has(dateCode)) COVERED_THEATERS_BY_DATE.set(dateCode, new Set());
-        const covSet = COVERED_THEATERS_BY_DATE.get(dateCode);
-        (data?.coveredTheaterIds || []).forEach((id) => covSet.add(id));
-        syncMovieFormatsFromShowtimes();
-        scheduleStreamingUiRefresh(true);
-
-        // 추가 롯데시네마 배치(경기 잔여 좌석) 병렬 보강 — 성공 지점은 KOBIS 관 이름 중복을 제거하고, 실패 지점은 아래 KOBIS 스트리밍으로 자동 폴백
         let pendingLottePromise = Promise.resolve();
-        const hasPendingLotte = !customRemote && Array.isArray(data?.pendingLotteScopes) && data.pendingLotteScopes.length > 0;
-        if (hasPendingLotte) {
-          pendingLottePromise = Promise.all(
-            data.pendingLotteScopes.map((sc) =>
-              fetch(`/api/showtimes?date=${encodeURIComponent(dateCode)}&onlyLotte=1&lotteScope=${encodeURIComponent(sc)}`)
-                .then((r) => (r.ok ? r.json() : null))
-                .catch(() => null)
-            )
-          ).then((lottePayloads) => {
-            const freshLotteShows = [];
-            const activeLotteIds = new Set();
-            lottePayloads.forEach((lp) => {
-              if (!lp || !lp.ok) return;
-              (lp.coveredTheaterIds || []).forEach((id) => covSet.add(id));
-              if (Array.isArray(lp.movies)) mergeLiveCatalogMetadata({ theaters: [], movies: lp.movies });
-              if (Array.isArray(lp.showtimes) && lp.showtimes.length > 0) {
-                relinkShowtimesToMovies(lp.showtimes);
-                (lp.activeTheaterIds || lp.showtimes.map((s) => s.theaterId)).forEach((id) => activeLotteIds.add(id));
-                freshLotteShows.push(...lp.showtimes);
+        let hasPendingLotte = false;
+
+        if (needBaseFetch) {
+          let endpoint = `/api/showtimes?date=${encodeURIComponent(dateCode)}&region=${encodeURIComponent(regionScope)}`;
+          if (/^https:\/\//i.test(customRemote)) {
+            const u = new URL(customRemote);
+            if (!u.pathname.endsWith('.json')) u.searchParams.set('date', dateCode);
+            endpoint = u.toString();
+          } else if (location.protocol === 'file:') {
+            throw new Error('로컬 파일 환경에서는 설정에서 시간표 JSON을 불러와 주세요.');
+          }
+
+          const resp = await fetch(endpoint, { cache: 'no-cache' });
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || (data && data.ok === false)) {
+            throw new Error((data && data.error) || `HTTP ${resp.status}`);
+          }
+
+          if (regionScope === 'all') {
+            attemptedScopes.add('seoul');
+            attemptedScopes.add('gyeonggi');
+          } else {
+            attemptedScopes.add(regionScope);
+          }
+
+          const extracted = extractDatasetFromPayload(data, dateCode);
+          const rawList = extracted ? extracted.showtimes : [];
+          mergeLiveCatalogMetadata({
+            theaters: extracted?.theaters || [],
+            movies: extracted?.movies || []
+          });
+
+          const dateFiltered = rawList.some((s) => s.date === dateCode)
+            ? rawList.filter((s) => s.date === dateCode)
+            : rawList;
+
+          relinkShowtimesToMovies(dateFiltered);
+          const prevCached = SHOWTIME_DATE_CACHE.get(dateCode) || [];
+          const mergedInitial = mergeAndDedupShowtimesList([...prevCached, ...dateFiltered]);
+          SHOWTIME_DATE_CACHE.set(dateCode, mergedInitial);
+
+          (data?.coveredTheaterIds || []).forEach((id) => {
+            covSet.add(id);
+            attemptedTheaters.add(id);
+          });
+          syncMovieFormatsFromShowtimes();
+          scheduleStreamingUiRefresh(true);
+
+          if (INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) !== mySeq) {
+            return SHOWTIME_DATE_CACHE.get(dateCode) || [];
+          }
+
+          // 추가 롯데시네마 배치(경기 잔여 좌석) — 현재 targetPool에 해당 권역 롯데 지점이 실제로 포함된 경우에만 호출
+          const targetNeedsGgLotte = targetPool.some((t) => t.region === '경기' && t.brand === '롯데시네마' && t.lotteId && !covSet.has(t.id));
+          hasPendingLotte =
+            !customRemote &&
+            targetNeedsGgLotte &&
+            Array.isArray(data?.pendingLotteScopes) &&
+            data.pendingLotteScopes.length > 0;
+
+          if (hasPendingLotte) {
+            pendingLottePromise = Promise.all(
+              data.pendingLotteScopes.map((sc) =>
+                fetch(`/api/showtimes?date=${encodeURIComponent(dateCode)}&onlyLotte=1&lotteScope=${encodeURIComponent(sc)}`)
+                  .then((r) => (r.ok ? r.json() : null))
+                  .catch(() => null)
+              )
+            ).then((lottePayloads) => {
+              const freshLotteShows = [];
+              const activeLotteIds = new Set();
+              lottePayloads.forEach((lp) => {
+                if (!lp || !lp.ok) return;
+                (lp.coveredTheaterIds || []).forEach((id) => {
+                  covSet.add(id);
+                  attemptedTheaters.add(id);
+                });
+                if (Array.isArray(lp.movies)) mergeLiveCatalogMetadata({ theaters: [], movies: lp.movies });
+                if (Array.isArray(lp.showtimes) && lp.showtimes.length > 0) {
+                  relinkShowtimesToMovies(lp.showtimes);
+                  (lp.activeTheaterIds || lp.showtimes.map((s) => s.theaterId)).forEach((id) => activeLotteIds.add(id));
+                  freshLotteShows.push(...lp.showtimes);
+                }
+              });
+              if (freshLotteShows.length > 0) {
+                const prevAll = SHOWTIME_DATE_CACHE.get(dateCode) || [];
+                const nonOverlappingPrev = prevAll.filter((s) => !activeLotteIds.has(s.theaterId));
+                SHOWTIME_DATE_CACHE.set(dateCode, mergeAndDedupShowtimesList([...freshLotteShows, ...nonOverlappingPrev]));
+                syncMovieFormatsFromShowtimes();
+                scheduleStreamingUiRefresh(false);
               }
             });
-            if (freshLotteShows.length > 0) {
-              const prevAll = SHOWTIME_DATE_CACHE.get(dateCode) || [];
-              const nonOverlappingPrev = prevAll.filter((s) => !activeLotteIds.has(s.theaterId));
-              SHOWTIME_DATE_CACHE.set(dateCode, mergeAndDedupShowtimesList([...freshLotteShows, ...nonOverlappingPrev]));
-              syncMovieFormatsFromShowtimes();
-              scheduleStreamingUiRefresh(false);
-            }
-          });
+          }
         }
 
-        // 정적 피드에 아직 없는 극장들을 마이크로 청크(4개 -> 12개)로 스트리밍 조회 + 롯데 API 장애 시 KOBIS 자동 백업
-        if (!customRemote) {
+        // 선택된 범위(targetPool) 내 아직 커버되지 않은 극장들만 마이크로 청크(4개 -> 12개)로 정밀 스트리밍
+        if (!customRemote && INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) === mySeq) {
           const runKobisStreamingForPool = async (poolToFetch) => {
             if (!poolToFetch || poolToFetch.length === 0) return;
             if (INFLIGHT_DATE_CHUNKS.has(dateCode)) {
@@ -6849,8 +7140,12 @@
                   );
                   const cd = await cr.json().catch(() => null);
                   if (chunkCtrl.signal.aborted) return;
+                  group.forEach((th) => attemptedTheaters.add(th.id));
                   loadedChunkTheaters += group.length;
-                  LIVE_API_STATE.chunkProgressByDate.set(dateCode, { loaded: Math.min(loadedChunkTheaters, totalChunkTheaters), total: totalChunkTheaters });
+                  LIVE_API_STATE.chunkProgressByDate.set(dateCode, {
+                    loaded: Math.min(loadedChunkTheaters, totalChunkTheaters),
+                    total: totalChunkTheaters
+                  });
                   updateLiveLoadingIndicatorsOnly();
                   if (cr.ok && cd && cd.ok) {
                     const respondedChunkSet = new Set(Array.isArray(cd.coveredTheaterIds) ? cd.coveredTheaterIds : []);
@@ -6887,23 +7182,23 @@
             };
 
             await Promise.all([runChunkWorker(), runChunkWorker()]);
-            LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
             if (INFLIGHT_DATE_CHUNKS.get(dateCode) === chunkCtrl) {
               INFLIGHT_DATE_CHUNKS.delete(dateCode);
+              LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
             }
           };
 
           const initialRemainingKobis = targetPool.filter((t) => {
-            if (!t.theaCd || covSet.has(t.id)) return false;
+            if (!t.theaCd || covSet.has(t.id) || attemptedTheaters.has(t.id)) return false;
             if (hasPendingLotte && t.brand === '롯데시네마' && t.lotteId) return false;
             return true;
           });
           await runKobisStreamingForPool(initialRemainingKobis);
 
-          if (hasPendingLotte) {
+          if (hasPendingLotte && INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) === mySeq) {
             await pendingLottePromise;
             const fallbackLotteKobis = targetPool.filter(
-              (t) => t.brand === '롯데시네마' && t.lotteId && t.theaCd && !covSet.has(t.id)
+              (t) => t.brand === '롯데시네마' && t.lotteId && t.theaCd && !covSet.has(t.id) && !attemptedTheaters.has(t.id)
             );
             if (fallbackLotteKobis.length > 0) {
               await runKobisStreamingForPool(fallbackLotteKobis);
@@ -6911,28 +7206,30 @@
           }
         }
 
-        SHOWTIME_LOTTE_TS.set(dateCode, Date.now());
-        const kst = getKstNow();
-        LIVE_API_STATE.lastSyncedAt = `${String(kst.getHours()).padStart(2, '0')}:${String(kst.getMinutes()).padStart(2, '0')}`;
-        LIVE_API_STATE.errorsByDate.delete(dateCode);
+        if (INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) === mySeq) {
+          SHOWTIME_LOTTE_TS.set(dateCode, Date.now());
+          const kst = getKstNow();
+          LIVE_API_STATE.lastSyncedAt = `${String(kst.getHours()).padStart(2, '0')}:${String(kst.getMinutes()).padStart(2, '0')}`;
+          LIVE_API_STATE.errorsByDate.delete(dateCode);
+        }
       } catch (err) {
-        LIVE_API_STATE.errorsByDate.set(dateCode, String(err?.message || '연결 실패'));
+        if (INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) === mySeq) {
+          LIVE_API_STATE.errorsByDate.set(dateCode, String(err?.message || '연결 실패'));
+        }
       } finally {
-        LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
-        LIVE_API_STATE.loadingDates.delete(dateCode);
-        updateClockAndHeaderBadges();
-        scheduleStreamingUiRefresh(true);
-        renderAll();
-        if (PENDING_RESCOPE_DATES.has(dateCode)) {
-          PENDING_RESCOPE_DATES.delete(dateCode);
-          const nextScope = determineNeededRegionScope();
-          const doneSet = ATTEMPTED_SCOPES_BY_DATE.get(dateCode) || new Set();
-          const stillMissing =
-            nextScope === 'all'
-              ? !doneSet.has('seoul') || !doneSet.has('gyeonggi')
-              : !doneSet.has(nextScope);
-          if (stillMissing) {
-            fetchLiveShowtimesForDate(dateCode);
+        if (INFLIGHT_FETCH_SEQ_BY_DATE.get(dateCode) === mySeq) {
+          LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
+          LIVE_API_STATE.loadingDates.delete(dateCode);
+          updateClockAndHeaderBadges();
+          scheduleStreamingUiRefresh(true);
+          renderAll();
+          if (PENDING_RESCOPE_DATES.has(dateCode)) {
+            PENDING_RESCOPE_DATES.delete(dateCode);
+            const nextScope = determineNeededRegionScope();
+            const nextPool = getScopedStreamingTheatersForDate(dateCode, nextScope);
+            if (hasUncoveredStreamingTargets(dateCode, nextScope, nextPool)) {
+              fetchLiveShowtimesForDate(dateCode);
+            }
           }
         }
       }
@@ -7018,12 +7315,8 @@
         return SHOWTIMES.filter((s) => s.date === dateCode);
       }
       const neededScope = determineNeededRegionScope();
-      const attemptedScopes = ATTEMPTED_SCOPES_BY_DATE.get(dateCode) || new Set();
-      const needMoreForScope =
-        !SHOWTIME_DATE_CACHE.has(dateCode) ||
-        (neededScope === 'all'
-          ? !attemptedScopes.has('seoul') || !attemptedScopes.has('gyeonggi')
-          : !attemptedScopes.has(neededScope));
+      const neededPool = getScopedStreamingTheatersForDate(dateCode, neededScope);
+      const needMoreForScope = hasUncoveredStreamingTargets(dateCode, neededScope, neededPool);
       if (
         needMoreForScope &&
         !LIVE_API_STATE.loadingDates.has(dateCode) &&
@@ -7282,6 +7575,7 @@
         originalTitle: m.originalTitle || '',
         status: m.status || 'archive',
         releaseDate: m.releaseDate || '',
+        krReleaseDate: m.krReleaseDate || '',
         genres: Array.isArray(m.genres) ? [...m.genres] : ['영화'],
         director: m.director || '',
         cast: m.cast || '',
@@ -7832,7 +8126,13 @@
                     <span>${theaterCountLabel}</span>
                     <span>›</span>
                   </button>`
-                : `<div class="text-[10px] text-muted">${escapeHtml((m.releaseDate || '').slice(5).replace('-', '.'))} ${m.status === 'upcoming' ? '개봉' : ''}</div>`
+                : `<div class="text-[10px] text-muted">${
+                    m.status === 'upcoming'
+                      ? `${escapeHtml(((m.krReleaseDate || m.releaseDate) || '').slice(5).replace('-', '.'))} 개봉`
+                      : m.isRerelease && (m.releaseDate || '').length >= 4
+                      ? `${escapeHtml((m.releaseDate || '').slice(0, 4))}년작`
+                      : escapeHtml((m.releaseDate || '').slice(5).replace('-', '.'))
+                  }</div>`
             }
           </div>
         </article>
@@ -8128,7 +8428,9 @@
       } else {
         filtered.sort((a, b) => {
           if (state.movieSortUpcoming === 'booking') return (b.bookingRate || 0) - (a.bookingRate || 0);
-          return (a.releaseDate || '').localeCompare(b.releaseDate || '') || (b.bookingRate || 0) - (a.bookingRate || 0);
+          const aUp = a.krReleaseDate || a.releaseDate || '';
+          const bUp = b.krReleaseDate || b.releaseDate || '';
+          return aUp.localeCompare(bUp) || (b.bookingRate || 0) - (a.bookingRate || 0);
         });
       }
 
@@ -8169,7 +8471,7 @@
       if (state.movieSubTab === 'upcoming' && state.groupUpcomingByDate) {
         const byDate = new Map();
         filtered.forEach((m) => {
-          const rd = m.releaseDate || getTodayYmd();
+          const rd = m.krReleaseDate || m.releaseDate || getTodayYmd();
           if (!byDate.has(rd)) byDate.set(rd, []);
           byDate.get(rd).push(m);
         });
@@ -8218,7 +8520,9 @@
       } else {
         const visibleFiltered = filtered.slice(0, state.moviePageLimit);
         const remainFiltered = filtered.length - visibleFiltered.length;
-        hydrateMissingAwardPosters(visibleFiltered.filter((m) => !m.posterUrl).slice(0, 12));
+        hydrateMissingAwardPosters(
+          visibleFiltered.filter((m) => !m.posterUrl || movieNeedsOriginalYearCheck(m)).slice(0, 12)
+        );
         container.innerHTML = `
           <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 sm:gap-4">${visibleFiltered
             .map((m, idx) => {
@@ -8226,7 +8530,7 @@
               const badge =
                 state.movieSubTab === 'now'
                   ? (showRank ? `<span class="px-2 py-0.5 rounded-lg bg-black/75 text-white text-xs font-extrabold border border-white/10">${idx + 1}</span>` : '')
-                  : `<span class="px-2 py-0.5 rounded-lg accent-bg text-[11px] font-extrabold">${calcDday(m.releaseDate)}</span>`;
+                  : `<span class="px-2 py-0.5 rounded-lg accent-bg text-[11px] font-extrabold">${calcDday(m.krReleaseDate || m.releaseDate)}</span>`;
               return renderMovieCard(m, badge);
             })
             .join('')}</div>
@@ -8939,10 +9243,112 @@
       const sc = normalizeScopeKey(scope);
       state.regionModalTarget = sc;
       state.schedModalTheaterQuery = '';
+      state.schedInlineDistrictQuery = '';
+      const ref = getRegionScopeRef(sc);
+      state.schedInlineDistrictOpen = ref.districts.length > 0;
+      if (ref.region === '경기' || (ref.districts.length > 0 && GYEONGGI_DISTRICTS.includes(ref.districts[0]))) {
+        state.schedInlineDistrictTab = '경기';
+      } else {
+        state.schedInlineDistrictTab = '서울';
+      }
       const inp = document.getElementById('schedModalTheaterSearchInput');
       if (inp) inp.value = '';
+      const dInp = document.getElementById('schedInlineDistrictSearchInput');
+      if (dInp) dInp.value = '';
       renderSchedRegionModalBody();
       openModal('schedRegionModal');
+    }
+
+    function renderSchedInlineDistrictSection() {
+      const sc = normalizeScopeKey(state.regionModalTarget);
+      const ref = getRegionScopeRef(sc);
+      const distLbl = document.getElementById('schedDistrictBtnLabel');
+      const distHint = document.getElementById('schedDistrictSubHint');
+      const distChev = document.getElementById('schedDistrictChevronText');
+      const chipsBox = document.getElementById('schedSelectedDistrictChips');
+      const panel = document.getElementById('schedInlineDistrictPanel');
+      const clearDInpBtn = document.getElementById('clearSchedInlineDistrictSearchBtn');
+      const dInp = document.getElementById('schedInlineDistrictSearchInput');
+      const grid = document.getElementById('schedInlineDistrictGrid');
+
+      if (distLbl) {
+        distLbl.textContent = ref.districts.length > 0 ? `구·시 ${ref.districts.length}곳 선택됨` : '구·시 선택';
+      }
+      if (distHint) {
+        distHint.textContent = ref.districts.length > 0 ? '최대 5곳' : '서울 25 · 경기 27';
+      }
+      if (distChev) {
+        distChev.textContent = state.schedInlineDistrictOpen ? '접기 ▴' : '펼치기 ▾';
+      }
+
+      if (chipsBox) {
+        if (ref.districts.length > 0) {
+          chipsBox.classList.remove('hidden');
+          chipsBox.classList.add('flex');
+          chipsBox.innerHTML =
+            ref.districts
+              .map(
+                (d) => `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl accent-soft-bg accent-text text-[11px] font-extrabold">
+                  <span>${escapeHtml(d)}</span>
+                  <button type="button" data-action="remove-district-chip" data-scope="${sc}" data-district="${escapeHtml(d)}" aria-label="${escapeHtml(d)} 해제" class="hover:opacity-75">×</button>
+                </span>
+              `
+              )
+              .join('') +
+            `<button type="button" data-action="clear-districts-scope" data-scope="${sc}" class="px-2 py-1 text-[11px] font-bold text-sub hover:text-main hover:underline">초기화</button>`;
+        } else {
+          chipsBox.classList.add('hidden');
+          chipsBox.classList.remove('flex');
+          chipsBox.innerHTML = '';
+        }
+      }
+
+      if (!panel || !grid) return;
+      panel.classList.toggle('hidden', !state.schedInlineDistrictOpen);
+      if (!state.schedInlineDistrictOpen) return;
+
+      document.querySelectorAll('#schedInlineDistrictTabBar [data-dist-tab]').forEach((btn) => {
+        const act = btn.getAttribute('data-dist-tab') === state.schedInlineDistrictTab;
+        btn.className = `px-3 py-1 rounded-lg text-[11px] font-extrabold transition ${
+          act ? 'accent-bg' : 'text-sub hover:text-main'
+        }`;
+      });
+
+      const q = (state.schedInlineDistrictQuery || '').trim().toLowerCase();
+      if (dInp && document.activeElement !== dInp) {
+        dInp.value = state.schedInlineDistrictQuery || '';
+      }
+      if (clearDInpBtn) {
+        clearDInpBtn.classList.toggle('hidden', q.length === 0);
+      }
+
+      const pool = q
+        ? ALL_DISTRICTS.filter((d) => d.toLowerCase().includes(q))
+        : state.schedInlineDistrictTab === '경기'
+        ? GYEONGGI_DISTRICTS
+        : SEOUL_DISTRICTS;
+
+      if (pool.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-4 text-center text-[11px] text-sub">일치하는 구·시가 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = pool
+        .map((dist) => {
+          const count = THEATERS.filter((t) => t.district === dist).length;
+          const selected = ref.districts.includes(dist);
+          const regPrefix = q ? (GYEONGGI_DISTRICTS.includes(dist) ? '경기 ' : '서울 ') : '';
+          return `
+            <button type="button" data-action="toggle-inline-scope-district" data-scope="${sc}" data-district="${escapeHtml(dist)}" class="px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-1 transition ${
+              selected ? 'accent-border accent-soft-bg accent-text font-extrabold' : 'surface-card text-main hover:border-strong'
+            }">
+              <span class="truncate">${escapeHtml(regPrefix + dist)}</span>
+              <span class="text-[10px] shrink-0 ${selected || count > 0 ? 'accent-text' : 'text-muted'}">${count}</span>
+            </button>
+          `;
+        })
+        .join('');
     }
 
     function renderSchedRegionModalBody() {
@@ -8953,51 +9359,97 @@
       if (!box) return;
 
       const titleMap = {
-        movies: '영화 탭 · 지역 · 영화관 선택',
-        schedule: '찾기 탭 · 지역 · 영화관 선택',
-        special: '특수관 탭 · 지역 · 영화관 선택',
+        movies: '영화 탭 · 지역 · 영화관',
+        schedule: '찾기 탭 · 지역 · 영화관',
+        special: '특수관 탭 · 지역 · 영화관',
         detail: '상영 영화관 · 지역 선택'
       };
       const titleEl = document.getElementById('schedRegionModalTitle');
       if (titleEl) titleEl.textContent = titleMap[sc] || '지역 · 영화관 선택';
 
       const hasMy = state.myRegion.districts.length > 0;
+      const favCnt = state.favTheaters.length;
+      const hasFav = favCnt > 0;
       const seoulCnt = THEATERS.filter((t) => t.region === '서울').length;
       const ggCnt = THEATERS.filter((t) => t.region === '경기').length;
       const myCnt = hasMy ? THEATERS.filter((t) => state.myRegion.districts.includes(t.district)).length : 0;
 
-      const opts = [
-        { code: 'all', label: `수도권 전체 (${THEATERS.length})` },
-        { code: '서울', label: `서울 전체 (${seoulCnt})` },
-        { code: '경기', label: `경기 전체 (${ggCnt})` },
-        { code: 'my', label: hasMy ? `📍 내 지역 (${formatMyRegionShortLabel()} · ${myCnt})` : '📍 내 지역 설정' },
-        { code: 'fav', label: `★ 관심 영화관 (${state.favTheaters.length})` }
+      const macroOpts = [
+        { code: 'all', title: '수도권', count: THEATERS.length },
+        { code: '서울', title: '서울', count: seoulCnt },
+        { code: '경기', title: '경기', count: ggCnt }
       ];
 
-      box.innerHTML = opts
-        .map((r) => {
-          const active =
-            ref.districts.length === 0 &&
-            ref.theaters.length === 0 &&
-            ref.region === r.code &&
-            (r.code !== 'my' || hasMy);
-          return `
-            <button type="button" data-sched-region="${escapeHtml(r.code)}" class="px-3 py-2 rounded-xl border text-xs font-bold transition ${
-              active ? 'accent-bg border-transparent' : 'surface-elevated text-main hover:border-strong'
-            }">${escapeHtml(r.label)}</button>
-          `;
-        })
-        .join('');
+      const isPureRegion = (code) =>
+        ref.districts.length === 0 && ref.theaters.length === 0 && ref.region === code;
 
-      const distLbl = document.getElementById('schedDistrictBtnLabel');
-      if (distLbl) {
-        distLbl.textContent =
-          ref.districts.length > 0
-            ? `구·시 선택됨 (${ref.districts.join(', ')})`
-            : '구·시 52곳 직접 선택';
-      }
+      const segmentedHtml = `
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl surface-elevated border border-subtle">
+          ${macroOpts
+            .map((r) => {
+              const active = isPureRegion(r.code);
+              return `
+                <button type="button" data-sched-region="${escapeHtml(r.code)}" class="py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+                  active ? 'accent-bg shadow-sm' : 'text-sub hover:text-main'
+                }">
+                  <span>${escapeHtml(r.title)}</span>
+                  <span class="text-[11px] ${active ? 'opacity-90' : 'text-muted font-semibold'}">${r.count}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
 
+      const myActive = hasMy && isPureRegion('my');
+      const favActive = hasFav && isPureRegion('fav');
+
+      const personalHtml = `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex items-stretch rounded-2xl border overflow-hidden transition ${
+            myActive ? 'accent-border accent-soft-bg' : 'surface-elevated border-subtle hover:border-strong'
+          }">
+            <button type="button" data-sched-region="my" class="flex-1 min-w-0 px-3 py-2.5 text-left flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0 ${myActive ? 'accent-text' : 'text-sub'}"></i>
+              <span class="min-w-0 flex-1">
+                <span class="block text-xs font-extrabold truncate ${myActive ? 'accent-text' : 'text-main'}">${
+                  hasMy ? '내 지역' : '내 지역 설정'
+                }</span>
+                <span class="block text-[10px] truncate ${myActive ? 'accent-text opacity-85' : 'text-sub'}">${
+                  hasMy ? `${escapeHtml(formatMyRegionShortLabel())} · ${myCnt}곳` : '자주 가는 구·시 등록'
+                }</span>
+              </span>
+            </button>
+            ${
+              hasMy
+                ? `<button type="button" data-action="edit-my-region-from-scope" aria-label="내 지역 편집" class="px-2.5 border-l border-subtle text-[10px] font-bold text-sub hover:text-main transition shrink-0">변경</button>`
+                : ''
+            }
+          </div>
+
+          <button type="button" data-sched-region="fav" class="px-3 py-2.5 rounded-2xl border text-left flex items-center gap-2 transition ${
+            favActive
+              ? 'accent-border accent-soft-bg'
+              : hasFav
+              ? 'surface-elevated border-subtle hover:border-strong'
+              : 'surface-elevated border-dashed border-subtle opacity-65 hover:opacity-90'
+          }">
+            <i data-lucide="star" class="w-3.5 h-3.5 shrink-0 ${favActive ? 'accent-text' : 'text-sub'}"></i>
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs font-extrabold truncate ${favActive ? 'accent-text' : hasFav ? 'text-main' : 'text-sub'}">관심 영화관</span>
+              <span class="block text-[10px] truncate ${favActive ? 'accent-text opacity-85' : 'text-sub'}">${
+                hasFav ? `등록한 극장 ${favCnt}곳` : '등록된 극장 없음'
+              }</span>
+            </span>
+          </button>
+        </div>
+      `;
+
+      box.innerHTML = segmentedHtml + personalHtml;
+
+      renderSchedInlineDistrictSection();
       renderSchedModalTheaterChecklist();
+      if (window.lucide) window.lucide.createIcons();
     }
 
     function renderSchedModalTheaterChecklist() {
@@ -9826,7 +10278,6 @@
       'schedChainModal',
       'schedTimeModal',
       'schedMovieModal',
-      'districtModal',
       'myRegionModal',
       'writeWatchedModal',
       'tasteModal',
@@ -9838,7 +10289,6 @@
       if (!skipStackTrack) {
         const canStackOnParent =
           (targetId === 'schedRegionModal' && _currentOpenModalId === 'movieDetailModal') ||
-          (targetId === 'districtModal' && (_currentOpenModalId === 'schedRegionModal' || _currentOpenModalId === 'movieDetailModal')) ||
           ((targetId === 'myRegionModal' || targetId === 'writeWatchedModal') &&
             (_currentOpenModalId === 'movieDetailModal' ||
               _currentOpenModalId === 'settingsModal' ||
@@ -9983,55 +10433,6 @@
           : '선택된 내 지역 없음';
     }
 
-    function openDistrictModal(targetScope) {
-      const sc = normalizeScopeKey(targetScope);
-      state.districtModalTarget = sc;
-      const ref = getRegionScopeRef(sc);
-      state.districtModalTemp = [...ref.districts];
-      if (ref.region === '경기' || (ref.districts.length > 0 && GYEONGGI_DISTRICTS.includes(ref.districts[0]))) {
-        state.districtModalTab = '경기';
-      } else {
-        state.districtModalTab = '서울';
-      }
-      state.districtModalQuery = '';
-      const sInp = document.getElementById('districtModalSearchInput');
-      if (sInp) sInp.value = '';
-      renderDistrictModalContent();
-      openModal('districtModal');
-    }
-
-    function renderDistrictModalContent() {
-      document.querySelectorAll('#districtModalTabBar [data-dist-modal-tab]').forEach((btn) => {
-        const act = btn.getAttribute('data-dist-modal-tab') === state.districtModalTab;
-        btn.className = `px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${act ? 'accent-bg' : 'text-sub hover:text-main'}`;
-      });
-      const q = (state.districtModalQuery || '').trim().toLowerCase();
-      const basePool = q
-        ? ALL_DISTRICTS.filter((d) => d.toLowerCase().includes(q))
-        : state.districtModalTab === '경기'
-        ? GYEONGGI_DISTRICTS
-        : SEOUL_DISTRICTS;
-
-      document.getElementById('districtGridBody').innerHTML = basePool.map((dist) => {
-        const count = THEATERS.filter((t) => t.district === dist).length;
-        const selected = state.districtModalTemp.includes(dist);
-        const regTag = q ? (GYEONGGI_DISTRICTS.includes(dist) ? '경기 ' : '서울 ') : '';
-        return `
-          <button type="button" data-action="toggle-temp-district" data-district="${escapeHtml(dist)}" class="px-2.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
-            selected ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
-          }">
-            <span class="truncate">${escapeHtml(regTag + dist)}</span>
-            <span class="text-[10px] ${count > 0 ? 'accent-text' : 'text-muted'}">${count}</span>
-          </button>
-        `;
-      }).join('');
-
-      document.getElementById('districtModalSummary').textContent =
-        state.districtModalTemp.length > 0
-          ? `선택 (${state.districtModalTemp.length}/5): ${state.districtModalTemp.join(', ')}`
-          : '선택 없음 (전체 표시)';
-    }
-
     function autoAdvanceDetailDateIfNone() {
       const detMv = getMovieOrSnapshot(state.detailMovieId);
       if (!detMv) return false;
@@ -10053,6 +10454,9 @@
       const m = getMovieOrSnapshot(movieId);
       if (!m) return;
       state.detailMovieId = m.id;
+      if (!m.posterUrl || movieNeedsOriginalYearCheck(m)) {
+        hydrateMissingAwardPosters([m]);
+      }
       if (typeof hydrateSingleMovieCreditsIfNeeded === 'function') {
         hydrateSingleMovieCreditsIfNeeded(m);
       }
@@ -10141,10 +10545,17 @@
             }</div>`
           : '';
 
+      const releaseMetaLabel =
+        m.isRerelease &&
+        m.releaseDate &&
+        m.krReleaseDate &&
+        m.krReleaseDate.slice(0, 4) !== m.releaseDate.slice(0, 4)
+          ? `${m.releaseDate} (재개봉 ${m.krReleaseDate.replace(/-/g, '.')})`
+          : (m.releaseDate || '');
       const cleanDetailMeta = [
         (m.genres || []).filter((g) => g && g !== '상영작').join(' · '),
         m.runtime ? `${m.runtime}분` : '',
-        m.releaseDate || ''
+        releaseMetaLabel
       ].filter(Boolean).join(' · ');
 
       const _detailBox = document.getElementById('movieDetailContent');
@@ -10350,7 +10761,7 @@
             m.status === 'now'
               ? '<span class="px-1.5 py-0.5 rounded status-emerald-badge text-[10px] font-bold">상영 중</span>'
               : m.status === 'upcoming'
-              ? `<span class="px-1.5 py-0.5 rounded accent-soft-bg accent-text text-[10px] font-bold">${escapeHtml(m.releaseDate)} 개봉</span>`
+              ? `<span class="px-1.5 py-0.5 rounded accent-soft-bg accent-text text-[10px] font-bold">${escapeHtml(m.krReleaseDate || m.releaseDate)} 개봉</span>`
               : '<span class="px-1.5 py-0.5 rounded surface-chip text-muted text-[10px] font-bold">아카이브</span>';
           return `
             <div class="p-3 rounded-2xl surface-elevated flex items-center justify-between gap-3">
@@ -10728,7 +11139,7 @@
     // =========================================================================
     // 13. TMDB 카탈로그 & 이벤트 바인딩
     // =========================================================================
-    const TMDB_FULL_CATALOG_CACHE_KEY = 'cinemagi_tmdb_kr_catalog_v5';
+    const TMDB_FULL_CATALOG_CACHE_KEY = 'cinemagi_tmdb_kr_catalog_v6';
     const TMDB_GENRE_KR = {
       28: '액션', 12: '모험', 16: '애니메이션', 35: '코미디', 80: '범죄',
       99: '다큐멘터리', 18: '드라마', 10751: '가족', 14: '판타지', 36: '역사',
@@ -10764,6 +11175,9 @@
           }
           if (Array.isArray(liveMatch.formats)) {
             nextMv.formats = Array.from(new Set([...(nextMv.formats || ['2D']), ...liveMatch.formats]));
+          }
+          if (liveMatch.releaseDate && !nextMv.krReleaseDate && liveMatch.releaseDate !== nextMv.releaseDate) {
+            nextMv.krReleaseDate = liveMatch.releaseDate;
           }
           if (liveMatch.id && liveMatch.id !== nextMv.id) {
             if (state.likedMovies.includes(liveMatch.id)) {
@@ -10851,6 +11265,7 @@
               MOVIES = mergeTmdbWithLiveMovies(parsedCache.movies);
               relinkAllCachedShowtimes();
               renderAll();
+              hydrateSuspectedTmdbRereleaseDates(MOVIES);
               return;
             }
           }
@@ -10908,6 +11323,8 @@
               originalTitle: String(item.original_title || '').trim(),
               status: finalStatus,
               releaseDate: relDate,
+              krReleaseDate: relDate,
+              voteCount: Number(item.vote_count || 0),
               genres: uniqGenres.length > 0 ? uniqGenres : ['드라마'],
               director: '',
               cast: '',
@@ -10915,7 +11332,20 @@
               ageRating: uniqGenres.includes('애니메이션') || uniqGenres.includes('가족') ? '전체' : uniqGenres.includes('호러') ? '15세' : '12세',
               bookingRate: estRate,
               score: votePct,
-              isRerelease: isClassicRerelease,
+              isRerelease:
+                isClassicRerelease ||
+                (() => {
+                  const aw = lookupAwardsForMovie({
+                    tmdbId: item.id,
+                    title: item.title,
+                    originalTitle: item.original_title,
+                    releaseDate: relDate
+                  });
+                  return (
+                    aw.length > 0 &&
+                    Math.max(...aw.map((a) => Number(a.year) || 0)) <= Number(todayStr.slice(0, 4)) - 2
+                  );
+                })(),
               isPresale: finalStatus === 'now' || relDate <= (DATES[6]?.code || todayStr),
               awards: lookupAwardsForMovie({ tmdbId: item.id, title: item.title, originalTitle: item.original_title, releaseDate: relDate }),
               series: '',
@@ -10950,8 +11380,74 @@
           } catch (e) {}
 
           renderAll();
+          hydrateSuspectedTmdbRereleaseDates(MOVIES);
         }
       } catch (err) {}
+    }
+
+    const _origYearHydratingTmdbIds = new Set();
+    async function hydrateSuspectedTmdbRereleaseDates(moviesArr) {
+      if (!isClubUnlocked() || location.protocol === 'file:' || !Array.isArray(moviesArr)) return;
+      const suspects = moviesArr
+        .filter(
+          (m) =>
+            m &&
+            m.tmdbId &&
+            movieNeedsOriginalYearCheck(m) &&
+            !_origYearHydratingTmdbIds.has(Number(m.tmdbId))
+        )
+        .slice(0, 12);
+      if (suspects.length === 0) return;
+
+      let anyUpdated = false;
+      await Promise.all(
+        suspects.map(async (mv) => {
+          const tid = Number(mv.tmdbId);
+          _origYearHydratingTmdbIds.add(tid);
+          try {
+            const res = await fetch(`/api/tmdb?path=movie/${encodeURIComponent(tid)}`);
+            if (!res.ok) return;
+            const det = await res.json();
+            const targetMv = getMovie(mv.id) || mv;
+            if (det && det.release_date) {
+              if (applyVerifiedOriginalReleaseDate(targetMv, det.release_date)) {
+                anyUpdated = true;
+              }
+            } else {
+              targetMv._origDateChecked = true;
+            }
+          } catch (e) {}
+        })
+      );
+
+      if (anyUpdated) {
+        try {
+          const raw = localStorage.getItem(TMDB_FULL_CATALOG_CACHE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.movies)) {
+              const byTmdb = new Map(MOVIES.filter((x) => x && x.tmdbId).map((x) => [Number(x.tmdbId), x]));
+              parsed.movies = parsed.movies.map((pm) => {
+                const hit = pm && pm.tmdbId ? byTmdb.get(Number(pm.tmdbId)) : null;
+                if (!hit) return pm;
+                return {
+                  ...pm,
+                  releaseDate: hit.releaseDate,
+                  krReleaseDate: hit.krReleaseDate || pm.krReleaseDate || pm.releaseDate,
+                  isRerelease: hit.isRerelease,
+                  awards: hit.awards,
+                  _origDateChecked: true
+                };
+              });
+              localStorage.setItem(TMDB_FULL_CATALOG_CACHE_KEY, JSON.stringify(parsed));
+            }
+          }
+        } catch (e) {}
+        renderAll();
+        if (!document.getElementById('movieDetailModal').classList.contains('hidden')) {
+          renderMovieDetailModalBody();
+        }
+      }
     }
 
     window.hydrateSingleMovieCreditsIfNeeded = async function hydrateSingleMovieCreditsIfNeeded(mv) {
@@ -10961,12 +11457,17 @@
         const res = await fetch(`/api/tmdb?path=movie/${encodeURIComponent(mv.tmdbId)}&append_to_response=credits`);
         if (!res.ok) return;
         const det = await res.json();
+        let dateChanged = false;
+        if (det.release_date) {
+          dateChanged = applyVerifiedOriginalReleaseDate(mv, det.release_date);
+        }
         if (det.runtime && det.runtime > 30) { mv.runtime = det.runtime; mv._realRuntime = true; }
         if (det.overview && det.overview.trim().length > 10) mv.tagline = det.overview.trim();
         const dirs = (det.credits?.crew || []).filter((c) => c.job === 'Director').map((c) => c.name);
         if (dirs.length > 0) mv.director = dirs.slice(0, 2).join(', ');
         const casts = (det.credits?.cast || []).slice(0, 5).map((c) => (c.character ? `${c.name}(${c.character})` : c.name));
         if (casts.length > 0) mv.cast = casts.join(', ');
+        if (dateChanged) renderAll();
         if (!document.getElementById('movieDetailModal').classList.contains('hidden') && state.detailMovieId === mv.id) {
           renderMovieDetailModalBody();
         }
@@ -10984,7 +11485,8 @@
         if (!DATES.some((d) => d.code === state.detailDate)) state.detailDate = newToday;
         if (prevToday && newToday && prevToday !== newToday) {
           MOVIES.forEach((m) => {
-            if (m.status === 'upcoming' && m.releaseDate && m.releaseDate <= newToday) {
+            const upDate = m.krReleaseDate || m.releaseDate;
+            if (m.status === 'upcoming' && upDate && upDate <= newToday) {
               m.status = 'now';
             }
           });
@@ -11061,34 +11563,44 @@
         const openedFromRegionModal = _modalReturnStack.includes('schedRegionModal');
         state.myRegion.districts = [...state.myRegionTemp];
         if (state.myRegion.districts.length > 0) {
-          state.movieRegion = 'my';
-          state.schedRegion = 'my';
-          state.specRegion = 'my';
-          state.detailRegion = 'my';
           if (openedFromRegionModal) {
             const sc = normalizeScopeKey(state.regionModalTarget);
             setRegionScopeValues(sc, { region: 'my', districts: [], theaters: [] });
             if (sc === 'movies' && (state.movieSubTab === 'now' || state.movieSubTab === 'awards')) {
               state.movieOnlyInScope = true;
             }
+            ['movies', 'schedule', 'special', 'detail'].forEach((otherSc) => {
+              if (otherSc !== sc && getRegionScopeRef(otherSc).region === 'my') {
+                pruneScopeTheaters(otherSc);
+              }
+            });
+          } else {
+            // 상단 헤더·내 영화·설정에서 내 지역을 저장할 때 기존에 남아 있던 구·세부 극장 필터가 새 내 지역을 가리지 않도록 일괄 초기화
+            ['movies', 'schedule', 'special', 'detail'].forEach((sc) => {
+              setRegionScopeValues(sc, { region: 'my', districts: [], theaters: [] });
+            });
           }
+          state.moviePageLimit = MOVIE_GRID_PAGE_STEP;
+          state.awardPageLimit = MOVIE_AWARD_PAGE_STEP;
+          state.schedPageLimit = 50;
+          state.specPageLimit = 30;
+          state.detailTheaterLimit = DETAIL_THEATER_PAGE_STEP;
           showToast(`내 지역(${formatMyRegionShortLabel()})을 저장했습니다.`);
         } else {
-          if (state.movieRegion === 'my') state.movieRegion = 'all';
-          if (state.schedRegion === 'my') state.schedRegion = 'all';
-          if (state.specRegion === 'my') state.specRegion = 'all';
-          if (state.detailRegion === 'my') state.detailRegion = 'all';
+          if (state.movieRegion === 'my') setRegionScopeValues('movies', { region: 'all', districts: [], theaters: [] });
+          if (state.schedRegion === 'my') setRegionScopeValues('schedule', { region: '서울', districts: [], theaters: [] });
+          if (state.specRegion === 'my') setRegionScopeValues('special', { region: '서울', districts: [], theaters: [] });
+          if (state.detailRegion === 'my') setRegionScopeValues('detail', { region: 'all', districts: [], theaters: [] });
+          if (!isScopeRegionFiltered('movies')) {
+            state.movieOnlyInScope = false;
+          }
           showToast('내 지역 설정을 해제했습니다.');
         }
         autoAdvanceScheduleDateIfNone();
         autoAdvanceSpecialDateIfNone();
         autoAdvanceDetailDateIfNone();
         persistState();
-        if (openedFromRegionModal) {
-          returnToBaseViewOrDetailModal();
-        } else {
-          closeOrReturnModal();
-        }
+        closeOrReturnModal();
         fetchLiveShowtimesForDate(getPrimaryActiveDateForLoading());
         renderAll();
       });
@@ -11238,6 +11750,7 @@
       }
 
       document.getElementById('schedRegionModalQuickBtns').addEventListener('click', (e) => {
+        if (e.target.closest('[data-action]')) return;
         const btn = e.target.closest('[data-sched-region]');
         if (!btn) return;
         const reg = btn.getAttribute('data-sched-region');
@@ -11245,18 +11758,46 @@
           openMyRegionModal();
           return;
         }
+        if (reg === 'fav' && state.favTheaters.length === 0) {
+          showToast('극장 이름 옆 별표(☆)나 내 영화 탭에서 관심 영화관을 먼저 추가해 보세요.');
+          return;
+        }
         const sc = normalizeScopeKey(state.regionModalTarget);
         setRegionScopeValues(sc, { region: reg, districts: [], theaters: [] });
         if (sc === 'movies') {
           state.movieOnlyInScope = reg !== 'all' && (state.movieSubTab === 'now' || state.movieSubTab === 'awards');
         }
+        if (reg === '경기') {
+          state.schedInlineDistrictTab = '경기';
+        } else if (reg === '서울') {
+          state.schedInlineDistrictTab = '서울';
+        } else if (reg === 'my' && state.myRegion.districts.length > 0) {
+          state.schedInlineDistrictTab = GYEONGGI_DISTRICTS.includes(state.myRegion.districts[0]) ? '경기' : '서울';
+        }
         state.schedModalTheaterQuery = '';
-        returnToBaseViewOrDetailModal();
+        const thInp = document.getElementById('schedModalTheaterSearchInput');
+        if (thInp) thInp.value = '';
         syncScopeAfterChange(sc);
+        renderAll();
       });
-      document.getElementById('openDistrictFromSchedRegionBtn').addEventListener('click', () =>
-        openDistrictModal(state.regionModalTarget)
-      );
+      document.getElementById('openDistrictFromSchedRegionBtn').addEventListener('click', () => {
+        state.schedInlineDistrictOpen = !state.schedInlineDistrictOpen;
+        renderSchedInlineDistrictSection();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('schedInlineDistrictSearchInput').addEventListener('input', (e) => {
+        state.schedInlineDistrictQuery = e.target.value;
+        renderSchedInlineDistrictSection();
+      });
+      document.getElementById('clearSchedInlineDistrictSearchBtn').addEventListener('click', () => {
+        state.schedInlineDistrictQuery = '';
+        const dInp = document.getElementById('schedInlineDistrictSearchInput');
+        if (dInp) {
+          dInp.value = '';
+          dInp.focus();
+        }
+        renderSchedInlineDistrictSection();
+      });
       document.getElementById('schedModalTheaterSearchInput').addEventListener('input', (e) => {
         state.schedModalTheaterQuery = e.target.value;
         renderSchedModalTheaterChecklist();
@@ -11382,40 +11923,6 @@
         renderSpecialView();
       });
       document.getElementById('saveSpecialCondBtn').addEventListener('click', () => saveCurrentCondition('special'));
-
-      // 임시 구 선택 모달
-      document.getElementById('clearDistrictSelectionBtn').addEventListener('click', () => {
-        state.districtModalTemp = [];
-        renderDistrictModalContent();
-      });
-      document.getElementById('applyDistrictBtn').addEventListener('click', () => {
-        const sc = normalizeScopeKey(state.districtModalTarget);
-        const ref = getRegionScopeRef(sc);
-        const hadDistrictsBefore = ref.districts.length > 0;
-        const nextDistricts = [...state.districtModalTemp];
-        if (nextDistricts.length > 0) {
-          const nextRegion = deriveParentRegionFromDistricts(nextDistricts, ref.region);
-          setRegionScopeValues(sc, { region: nextRegion, districts: nextDistricts });
-          pruneScopeTheaters(sc);
-          if (sc === 'movies' && (state.movieSubTab === 'now' || state.movieSubTab === 'awards')) {
-            state.movieOnlyInScope = true;
-          }
-        } else {
-          const fallbackReg =
-            ref.region === 'fav' || ref.region === 'my' ? ref.region : getDefaultBaseRegionForScope(sc);
-          setRegionScopeValues(sc, {
-            region: hadDistrictsBefore ? fallbackReg : ref.region,
-            districts: [],
-            theaters: hadDistrictsBefore ? [] : ref.theaters
-          });
-          if (sc === 'movies' && !isScopeRegionFiltered('movies')) {
-            state.movieOnlyInScope = false;
-          }
-        }
-        returnToBaseViewOrDetailModal();
-        syncScopeAfterChange(sc);
-        renderAll();
-      });
 
       // 내 영화 탭
       document.getElementById('toggleFavEditorBtn').addEventListener('click', () => {
@@ -11654,16 +12161,6 @@
         }
       });
 
-      document.getElementById('districtModalTabBar')?.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-dist-modal-tab]');
-        if (!btn) return;
-        state.districtModalTab = btn.getAttribute('data-dist-modal-tab') || '서울';
-        renderDistrictModalContent();
-      });
-      document.getElementById('districtModalSearchInput')?.addEventListener('input', (e) => {
-        state.districtModalQuery = e.target.value || '';
-        renderDistrictModalContent();
-      });
       document.getElementById('myRegionModalTabBar')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-myreg-modal-tab]');
         if (!btn) return;
@@ -11934,19 +12431,52 @@
           }
           renderMyRegionModalContent();
 
-        } else if (action === 'toggle-temp-district') {
-          const dist = el.getAttribute('data-district');
-          const idx = state.districtModalTemp.indexOf(dist);
-          if (idx >= 0) {
-            state.districtModalTemp.splice(idx, 1);
-          } else {
-            if (state.districtModalTemp.length >= 5) {
-              showToast('최대 5곳까지 선택할 수 있습니다.');
-              return;
-            }
-            state.districtModalTemp.push(dist);
+        } else if (action === 'edit-my-region-from-scope') {
+          openMyRegionModal();
+        } else if (action === 'switch-inline-dist-tab') {
+          const tab = el.getAttribute('data-dist-tab');
+          if (tab === '서울' || tab === '경기') {
+            state.schedInlineDistrictTab = tab;
+            state.schedInlineDistrictQuery = '';
+            const dInp = document.getElementById('schedInlineDistrictSearchInput');
+            if (dInp) dInp.value = '';
+            renderSchedInlineDistrictSection();
           }
-          renderDistrictModalContent();
+        } else if (action === 'toggle-inline-scope-district') {
+          const sc = normalizeScopeKey(el.getAttribute('data-scope') || state.regionModalTarget);
+          const dist = el.getAttribute('data-district');
+          if (dist && ALL_DISTRICTS.includes(dist)) {
+            const ref = getRegionScopeRef(sc);
+            const nextDistricts = [...ref.districts];
+            const idx = nextDistricts.indexOf(dist);
+            if (idx >= 0) {
+              nextDistricts.splice(idx, 1);
+            } else {
+              if (nextDistricts.length >= 5) {
+                showToast('구·시는 최대 5곳까지 선택할 수 있습니다.');
+                return;
+              }
+              nextDistricts.push(dist);
+            }
+            if (nextDistricts.length > 0) {
+              const nextRegion = deriveParentRegionFromDistricts(nextDistricts, ref.region);
+              const nextTheaters = ref.theaters.filter((tid) => nextDistricts.includes(getTheater(tid)?.district));
+              setRegionScopeValues(sc, { region: nextRegion, districts: nextDistricts, theaters: nextTheaters });
+              if (sc === 'movies' && (state.movieSubTab === 'now' || state.movieSubTab === 'awards')) {
+                state.movieOnlyInScope = true;
+              }
+            } else {
+              const fallbackReg =
+                ref.region === 'fav' || ref.region === 'my' ? ref.region : getDefaultBaseRegionForScope(sc);
+              setRegionScopeValues(sc, { region: fallbackReg, districts: [], theaters: [] });
+              if (sc === 'movies' && !isScopeRegionFiltered('movies')) {
+                state.movieOnlyInScope = false;
+              }
+            }
+            syncScopeAfterChange(sc);
+            renderAll();
+          }
+
         } else if (action === 'remove-district-chip') {
           const sc = normalizeScopeKey(el.getAttribute('data-scope'));
           const dist = el.getAttribute('data-district');

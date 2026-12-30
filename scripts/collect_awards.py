@@ -1432,6 +1432,7 @@ SEED_AWARDS: List[Dict[str, Any]] = [
         ],
     },
     {
+        "tmdbId": 38,
         "titles": ["이터널 선샤인", "Eternal Sunshine of the Spotless Mind"],
         "awards": [
             {"festival": "아카데미 시상식", "category": "각본상", "tier": "major", "year": 2005},

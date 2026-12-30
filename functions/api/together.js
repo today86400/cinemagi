@@ -4,11 +4,13 @@
  * 특징:
  *  - 영화(movie::*) 단위로만 참여 집계 (시간표 회차 단위 집계 비활성화)
  *  - 이름/닉네임 입력 없이 기기별 익명 시크릿의 단방향 해시(v_...)로 1인 1카운트 토글
- *  - 포스터 URL(TMDB) 화이트리스트 검증
- *  - 모임 입장 토큰(X-Club-Token) 인증 및 동일 출처(Same-Origin) CORS 제한
+ *  - 개별 투표 원자 키(tg_v2::<movieHash>::<voterTag>) 구조로 동시 클릭 시 덮어쓰기 경합 원천 제거
+ *  - 기존 단일 문서(cinemagi_together_v1) 데이터 자동 무손실 마이그레이션 지원
+ *  - 포스터 URL(TMDB) 화이트리스트 검증, 모임 입장 토큰(X-Club-Token) 인증 및 Same-Origin CORS 제한
  */
 
-const KV_BOARD_KEY = 'cinemagi_together_v1';
+const KV_LEGACY_BOARD_KEY = 'cinemagi_together_v1';
+const KV_VOTE_PREFIX = 'tg_v2::';
 const MAX_BOARD_ITEMS = 200;
 const MAX_USERS_PER_ITEM = 100;
 const DEFAULT_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
@@ -49,6 +51,15 @@ async function makeVoterTag(secret) {
   return 'v_' + hex.slice(0, 14);
 }
 
+async function makeMovieKeyHash(movieKey) {
+  const hex = await sha256HexWeb('cinemagi_movie_key::' + movieKey);
+  return hex.slice(0, 16);
+}
+
+function makeVoteKvKey(movieHash, voterTag) {
+  return `${KV_VOTE_PREFIX}${movieHash}::${voterTag}`;
+}
+
 async function verifyClubAccess(request, env) {
   const reqOrigin = request.headers.get('Origin') || '';
   const selfOrigin = new URL(request.url).origin;
@@ -82,88 +93,162 @@ function cleanText(raw, maxLen = 120) {
 }
 
 function sanitizePosterUrl(raw) {
-  const s = cleanText(raw, 240);
+  const s = cleanText(raw, 200);
   if (!s) return '';
   try {
     const u = new URL(s);
     if (u.protocol !== 'https:') return '';
     if (u.hostname.toLowerCase() !== 'image.tmdb.org') return '';
-    return u.toString().slice(0, 240);
+    return u.toString().slice(0, 200);
   } catch {
     return '';
   }
 }
 
-async function anonymizeUsersList(users) {
-  if (!Array.isArray(users)) return [];
-  const out = [];
-  for (const u of users) {
-    const s = String(u || '').trim();
-    if (!s) continue;
-    if (/^v_[0-9a-f]{14,24}$/.test(s)) {
-      out.push(s);
-    } else {
-      const legacyHex = await sha256HexWeb('legacy_voter::' + s);
-      out.push('v_' + legacyHex.slice(0, 14));
-    }
-  }
-  return Array.from(new Set(out));
+async function anonymizeVoterString(rawUser) {
+  const s = String(rawUser || '').trim();
+  if (!s) return '';
+  if (/^v_[0-9a-f]{14,24}$/.test(s)) return s;
+  const legacyHex = await sha256HexWeb('legacy_voter::' + s);
+  return 'v_' + legacyHex.slice(0, 14);
 }
 
-async function pruneAndSortItems(rawItems) {
-  const filtered = (Array.isArray(rawItems) ? rawItems : []).filter((it) => {
-    if (!it || typeof it !== 'object' || !it.key) return false;
-    if (it.type === 'show' || !String(it.key).startsWith('movie::')) return false;
-    if (!Array.isArray(it.users) || it.users.length === 0) return false;
-    return true;
+async function migrateLegacyBoardIfPresent(kv) {
+  try {
+    const legacy = await kv.get(KV_LEGACY_BOARD_KEY, 'json');
+    if (!legacy || !Array.isArray(legacy.items)) return [];
+    const migratedRecords = [];
+    for (const it of legacy.items) {
+      if (!it || typeof it !== 'object' || it.type === 'show') continue;
+      const key = cleanText(it.key, 140);
+      if (!key.startsWith('movie::') || !Array.isArray(it.users) || it.users.length === 0) continue;
+      const movieHash = await makeMovieKeyHash(key);
+      const baseMeta = {
+        key,
+        movieId: cleanText(it.movieId, 48),
+        movieTitle: cleanText(it.movieTitle, 80),
+        posterUrl: sanitizePosterUrl(it.posterUrl),
+        releaseDate: cleanText(it.releaseDate, 12),
+        updatedAt: Number(it.updatedAt) || Date.now()
+      };
+      const seenVoters = new Set();
+      for (const rawU of it.users) {
+        const voterTag = await anonymizeVoterString(rawU);
+        if (!voterTag || seenVoters.has(voterTag) || seenVoters.size >= MAX_USERS_PER_ITEM) continue;
+        seenVoters.add(voterTag);
+        const voteKvKey = makeVoteKvKey(movieHash, voterTag);
+        const metadata = { ...baseMeta, voterTag };
+        await kv.put(voteKvKey, '1', { metadata });
+        migratedRecords.push({ name: voteKvKey, metadata });
+      }
+    }
+    await kv.delete(KV_LEGACY_BOARD_KEY);
+    return migratedRecords;
+  } catch {
+    return [];
+  }
+}
+
+async function readAggregatedBoard(kv, immediateMutation = null) {
+  const migrated = await migrateLegacyBoardIfPresent(kv);
+  const keyMap = new Map();
+
+  migrated.forEach((entry) => {
+    if (entry && entry.name && entry.metadata) {
+      keyMap.set(entry.name, entry.metadata);
+    }
   });
 
-  const valid = [];
-  for (const it of filtered) {
-    const anonUsers = await anonymizeUsersList(it.users);
-    if (anonUsers.length === 0) continue;
-    const copy = {
-      key: cleanText(it.key, 180),
-      type: 'movie',
-      movieId: cleanText(it.movieId, 60),
-      movieTitle: cleanText(it.movieTitle, 100),
-      posterUrl: sanitizePosterUrl(it.posterUrl),
-      releaseDate: cleanText(it.releaseDate, 12),
-      users: anonUsers,
-      count: anonUsers.length,
-      updatedAt: Number(it.updatedAt) || 0
-    };
-    valid.push(copy);
+  try {
+    let cursor = undefined;
+    let pages = 0;
+    do {
+      const listed = await kv.list({
+        prefix: KV_VOTE_PREFIX,
+        limit: 1000,
+        ...(cursor ? { cursor } : {})
+      });
+      for (const k of listed?.keys || []) {
+        if (k && k.name && k.metadata) {
+          keyMap.set(k.name, k.metadata);
+        }
+      }
+      cursor = listed && !listed.list_complete ? listed.cursor : undefined;
+      pages++;
+    } while (cursor && pages < 5);
+  } catch {}
+
+  // 방금 수행한 단일 투표 쓰기/삭제를 즉시 반영하여 KV 최종 일관성 지연을 원천 해소
+  if (immediateMutation && immediateMutation.voteKvKey) {
+    if (immediateMutation.action === 'del') {
+      keyMap.delete(immediateMutation.voteKvKey);
+    } else if (immediateMutation.action === 'add' && immediateMutation.metadata) {
+      keyMap.set(immediateMutation.voteKvKey, immediateMutation.metadata);
+    }
   }
 
-  valid.sort((a, b) => {
+  const byMovie = new Map();
+  for (const [kvName, meta] of keyMap.entries()) {
+    if (!meta || typeof meta !== 'object') continue;
+    const key = cleanText(meta.key, 140);
+    if (!key.startsWith('movie::')) continue;
+    const parts = String(kvName).split('::');
+    const voterTag = cleanText(meta.voterTag || parts[2] || '', 28);
+    if (!/^v_[0-9a-f]{14,24}$/.test(voterTag)) continue;
+
+    let group = byMovie.get(key);
+    if (!group) {
+      group = {
+        key,
+        type: 'movie',
+        movieId: cleanText(meta.movieId, 48),
+        movieTitle: cleanText(meta.movieTitle, 80),
+        posterUrl: sanitizePosterUrl(meta.posterUrl),
+        releaseDate: cleanText(meta.releaseDate, 12),
+        usersSet: new Set(),
+        updatedAt: Number(meta.updatedAt) || 0
+      };
+      byMovie.set(key, group);
+    }
+    if (group.usersSet.size < MAX_USERS_PER_ITEM) {
+      group.usersSet.add(voterTag);
+    }
+    const ts = Number(meta.updatedAt) || 0;
+    if (ts >= group.updatedAt) {
+      group.updatedAt = ts;
+      if (meta.movieId) group.movieId = cleanText(meta.movieId, 48);
+      if (meta.movieTitle) group.movieTitle = cleanText(meta.movieTitle, 80);
+      if (meta.releaseDate) group.releaseDate = cleanText(meta.releaseDate, 12);
+    }
+    const safePoster = sanitizePosterUrl(meta.posterUrl);
+    if (!group.posterUrl && safePoster) {
+      group.posterUrl = safePoster;
+    }
+  }
+
+  const items = [];
+  for (const g of byMovie.values()) {
+    if (g.usersSet.size === 0) continue;
+    const users = Array.from(g.usersSet);
+    items.push({
+      key: g.key,
+      type: 'movie',
+      movieId: g.movieId,
+      movieTitle: g.movieTitle,
+      posterUrl: g.posterUrl,
+      releaseDate: g.releaseDate,
+      users,
+      count: users.length,
+      updatedAt: g.updatedAt
+    });
+  }
+
+  items.sort((a, b) => {
     if (b.users.length !== a.users.length) return b.users.length - a.users.length;
     return (b.updatedAt || 0) - (a.updatedAt || 0);
   });
 
-  return valid.slice(0, MAX_BOARD_ITEMS);
-}
-
-async function readBoard(kv) {
-  try {
-    const data = await kv.get(KV_BOARD_KEY, 'json');
-    if (data && Array.isArray(data.items)) {
-      return await pruneAndSortItems(data.items);
-    }
-  } catch {}
-  return [];
-}
-
-async function writeBoard(kv, items) {
-  const cleaned = await pruneAndSortItems(items);
-  await kv.put(
-    KV_BOARD_KEY,
-    JSON.stringify({
-      updatedAt: new Date().toISOString(),
-      items: cleaned
-    })
-  );
-  return cleaned;
+  return items.slice(0, MAX_BOARD_ITEMS);
 }
 
 export async function onRequestGet(context) {
@@ -174,7 +259,7 @@ export async function onRequestGet(context) {
   if (!env.SHARE_KV) {
     return jsonResponse(request, { ok: false, code: 'KV_NOT_BOUND', items: [] });
   }
-  const items = await readBoard(env.SHARE_KV);
+  const items = await readAggregatedBoard(env.SHARE_KV);
   return jsonResponse(request, { ok: true, items });
 }
 
@@ -200,47 +285,40 @@ export async function onRequestPost(context) {
   }
   const voterTag = await makeVoterTag(rawSecret);
 
-  const items = await readBoard(env.SHARE_KV);
   const rawItem = body?.item;
-  const key = cleanText(rawItem?.key, 180);
+  const key = cleanText(rawItem?.key, 140);
   if (!key || !key.startsWith('movie::') || rawItem?.type === 'show') {
     return jsonResponse(request, { ok: false, error: '영화 항목만 참여할 수 있습니다.' }, 400);
   }
 
-  let target = items.find((x) => x.key === key);
-  let joined = false;
+  await migrateLegacyBoardIfPresent(env.SHARE_KV);
 
-  if (target) {
-    const idx = target.users.indexOf(voterTag);
-    if (idx >= 0) {
-      target.users.splice(idx, 1);
-      joined = false;
-    } else {
-      if (target.users.length < MAX_USERS_PER_ITEM) {
-        target.users.push(voterTag);
-      }
-      joined = true;
-    }
-    target.updatedAt = Date.now();
-    const safePoster = sanitizePosterUrl(rawItem?.posterUrl);
-    if (!target.posterUrl && safePoster) {
-      target.posterUrl = safePoster;
-    }
+  const movieHash = await makeMovieKeyHash(key);
+  const voteKvKey = makeVoteKvKey(movieHash, voterTag);
+  const existing = await env.SHARE_KV.get(voteKvKey);
+
+  let joined = false;
+  let mutation = null;
+
+  if (existing !== null) {
+    await env.SHARE_KV.delete(voteKvKey);
+    joined = false;
+    mutation = { action: 'del', voteKvKey };
   } else {
-    joined = true;
-    target = {
+    const metadata = {
       key,
-      type: 'movie',
-      movieId: cleanText(rawItem?.movieId, 60),
-      movieTitle: cleanText(rawItem?.movieTitle, 100),
+      movieId: cleanText(rawItem?.movieId, 48),
+      movieTitle: cleanText(rawItem?.movieTitle, 80),
       posterUrl: sanitizePosterUrl(rawItem?.posterUrl),
       releaseDate: cleanText(rawItem?.releaseDate, 12),
-      users: [voterTag],
+      voterTag,
       updatedAt: Date.now()
     };
-    items.push(target);
+    await env.SHARE_KV.put(voteKvKey, '1', { metadata });
+    joined = true;
+    mutation = { action: 'add', voteKvKey, metadata };
   }
 
-  const saved = await writeBoard(env.SHARE_KV, items);
-  return jsonResponse(request, { ok: true, joined, items: saved });
+  const items = await readAggregatedBoard(env.SHARE_KV, mutation);
+  return jsonResponse(request, { ok: true, joined, items });
 }
