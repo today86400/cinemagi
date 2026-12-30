@@ -13,6 +13,24 @@ const KV_LEGACY_BOARD_KEY = 'cinemagi_together_v1';
 const KV_VOTE_PREFIX = 'tg_v2::';
 const MAX_BOARD_ITEMS = 200;
 const MAX_USERS_PER_ITEM = 100;
+const TOGETHER_EDGE_TTL_SECONDS = 15;
+const TOGETHER_EDGE_CACHE_URL = 'https://cinemagi-edge.internal/kv-board/together-v2';
+
+function storeTogetherBoardEdgeCache(context, items) {
+  try {
+    const cache = caches?.default;
+    if (!cache || !context || typeof context.waitUntil !== 'function') return;
+    const cacheKey = new Request(TOGETHER_EDGE_CACHE_URL, { method: 'GET' });
+    const resp = new Response(JSON.stringify({ ok: true, items }), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${TOGETHER_EDGE_TTL_SECONDS}`
+      }
+    });
+    context.waitUntil(cache.put(cacheKey, resp));
+  } catch {}
+}
 const DEFAULT_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5dfd8bbe3932668fa2a';
 
 function buildCorsHeaders(request) {
@@ -259,7 +277,20 @@ export async function onRequestGet(context) {
   if (!env.SHARE_KV) {
     return jsonResponse(request, { ok: false, code: 'KV_NOT_BOUND', items: [] });
   }
+  try {
+    const cache = caches?.default;
+    if (cache) {
+      const cached = await cache.match(new Request(TOGETHER_EDGE_CACHE_URL, { method: 'GET' }));
+      if (cached) {
+        const cachedData = await cached.json().catch(() => null);
+        if (cachedData && Array.isArray(cachedData.items)) {
+          return jsonResponse(request, { ok: true, items: cachedData.items });
+        }
+      }
+    }
+  } catch {}
   const items = await readAggregatedBoard(env.SHARE_KV);
+  storeTogetherBoardEdgeCache(context, items);
   return jsonResponse(request, { ok: true, items });
 }
 
@@ -320,5 +351,6 @@ export async function onRequestPost(context) {
   }
 
   const items = await readAggregatedBoard(env.SHARE_KV, mutation);
+  storeTogetherBoardEdgeCache(context, items);
   return jsonResponse(request, { ok: true, joined, items });
 }

@@ -29,6 +29,7 @@ BROWSER_UA = (
 KOBIS_PAGE_URL = "https://www.kobis.or.kr/kobis/business/mast/thea/findTheaterSchedule.do"
 KOBIS_SCHEDULE_URL = "https://www.kobis.or.kr/kobis/business/mast/thea/findSchedule.do"
 KOBIS_SCHEDULE_XLS_URL = "https://www.kobis.or.kr/kobis/business/mast/thea/findScheduleXls.do"
+LOTTE_API_URL = "https://www.lottecinema.co.kr/LCWS/Ticketing/TicketingData.aspx"
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -1264,16 +1265,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "url": "https://cgv.co.kr/cnm/movieBook/cinema"
   },
   {
-    "id": "g029",
-    "theaCd": "002035",
-    "name": "롯데시네마 마석",
-    "brand": "롯데시네마",
-    "region": "경기",
-    "district": "남양주시",
-    "zone": "하남·남양주·동북권",
-    "url": "https://www.lottecinema.co.kr/NLCHS/Ticketing"
-  },
-  {
     "id": "g030",
     "theaCd": "002272",
     "lotteId": "3046",
@@ -1911,7 +1902,7 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "name": "메가박스 동탄역점",
     "brand": "메가박스",
     "region": "경기",
-    "district": "오산시",
+    "district": "화성시",
     "zone": "화성·평택·남부권",
     "url": "https://www.megabox.co.kr/theater/time"
   },
@@ -2594,7 +2585,17 @@ def detect_format(screen_name: str, extra_text: str = "", is_indep: bool = False
     s = f"{screen_name} {extra_text}".upper()
     if "IMAX" in s or "아이맥스" in s:
         return "IMAX", True
-    if "DOLBY CINEMA" in s or "DOLBYCINEMA" in s or "돌비시네마" in s or "돌비 시네마" in s:
+    if (
+        "DOLBY CINEMA" in s
+        or "DOLBYCINEMA" in s
+        or "DOLBY VISION" in s
+        or "DOLBYVISION" in s
+        or re.search(r"\bDVA\b", s)
+        or "돌비시네마" in s
+        or "돌비 시네마" in s
+        or "돌비비전" in s
+        or "돌비 비전" in s
+    ):
         return "돌비 시네마", True
     if "ATMOS" in s or "애트모스" in s or "돌비" in s or "DOLBY" in s:
         return "돌비 애트모스", True
@@ -2723,6 +2724,84 @@ def fetch_one_theater_schedule(sess: requests.Session, csrf: str, th: dict[str, 
     return th["id"], True, out
 
 
+def fetch_one_lotte_only_schedule(th: dict[str, Any], date_ymd: str) -> tuple[str, bool, list[dict[str, Any]]]:
+    lotte_id = str(th.get("lotteId") or "").strip()
+    lotte_div = str(th.get("lotteDiv") or "").strip()
+    if not lotte_id or not lotte_div:
+        return th["id"], False, []
+    param_obj = {
+        "MethodName": "GetPlaySequence",
+        "channelType": "HO",
+        "osType": "W",
+        "osVersion": BROWSER_UA,
+        "playDate": date_ymd,
+        "cinemaID": f"{lotte_div}|{lotte_id}",
+        "representationMovieCode": "",
+    }
+    try:
+        resp = requests.post(
+            LOTTE_API_URL,
+            files={"paramList": (None, json.dumps(param_obj, ensure_ascii=False))},
+            headers={
+                "User-Agent": BROWSER_UA,
+                "Referer": "https://www.lottecinema.co.kr/NLCHS/Ticketing",
+                "Origin": "https://www.lottecinema.co.kr",
+            },
+            timeout=15,
+        )
+        if not resp.ok:
+            return th["id"], False, []
+        data = resp.json()
+        items = ((data or {}).get("PlaySeqs") or {}).get("Items")
+        if not isinstance(items, list):
+            return th["id"], False, []
+        out: list[dict[str, Any]] = []
+        for idx, it in enumerate(items):
+            raw_nm = str(it.get("MovieNameKR") or "").strip()
+            title = clean_movie_title(raw_nm)
+            st = normalize_time(it.get("StartTime"))
+            if not title or not st:
+                continue
+            et = normalize_time(it.get("EndTime")) or None
+            hall = str(it.get("ScreenNameKR") or f"{it.get('ScreenNo') or 1}관").strip()
+            extra_txt = f"{it.get('SpecialType') or ''} {it.get('SuperTypeNameKR') or ''} {it.get('FilmNameKR') or ''} {it.get('SoundTypeNameKR') or ''}"
+            fmt, is_special = detect_format(hall, extra_txt, False)
+            mins = effective_minutes(st)
+            grp_nm = str(it.get("SequenceNoGroupNameKR") or "")
+            is_late = ("심야" in grp_nm) or (mins >= 22 * 60)
+            is_early = (not is_late) and (("조조" in grp_nm) or (360 <= mins < 10 * 60 + 30))
+            tags: list[str] = []
+            if is_early:
+                tags.append("조조")
+            if is_late:
+                tags.append("심야")
+            for tg in extract_event_tags(raw_nm):
+                if tg not in tags:
+                    tags.append(tg)
+            out.append({
+                "id": f"{date_ymd}_{th['id']}_{it.get('ScreenID') or idx}_{it.get('PlaySequence') or idx}_{st}",
+                "date": date_ymd,
+                "theaterId": th["id"],
+                "theaterName": th["name"],
+                "movieId": f"live_mv_{title}",
+                "movieTitle": title,
+                "time": st,
+                "endTime": et,
+                "ageRating": None,
+                "hall": hall,
+                "format": fmt,
+                "isSpecial": is_special,
+                "tags": tags,
+                "cheap": bool(is_early or is_late),
+                "seatsLeft": None,
+                "seatsTotal": None,
+                "checkedAt": None,
+            })
+        return th["id"], True, out
+    except Exception:
+        return th["id"], False, []
+
+
 def dedup_showtimes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     seen: dict[str, dict[str, Any]] = {}
     for s in items:
@@ -2750,11 +2829,13 @@ def main() -> int:
 
     sess, csrf = open_kobis_session()
     kobis_targets = [t for t in MASTER_THEATERS if t.get("theaCd")]
-    seoul_ids = [t["id"] for t in kobis_targets if t["region"] == "서울"]
-    gg_ids = [t["id"] for t in kobis_targets if t["region"] == "경기"]
+    lotte_only_targets = [t for t in MASTER_THEATERS if not t.get("theaCd") and t.get("lotteId") and t.get("lotteDiv")]
+    all_targets = kobis_targets + lotte_only_targets
+    seoul_ids = [t["id"] for t in all_targets if t["region"] == "서울"]
+    gg_ids = [t["id"] for t in all_targets if t["region"] == "경기"]
     seoul_id_set = set(seoul_ids)
     gg_id_set = set(gg_ids)
-    print(f"[INFO] KOBIS 세션 연결 완료 (대상 극장 {len(kobis_targets)}곳: 서울 {len(seoul_ids)} / 경기 {len(gg_ids)})")
+    print(f"[INFO] 세션 연결 완료 (전체 {len(all_targets)}곳: KOBIS {len(kobis_targets)} + 롯데단독 {len(lotte_only_targets)})")
 
     avail_dates: dict[str, Any] = {}
     updated_iso = datetime.now(KST).isoformat(timespec="seconds")
@@ -2764,6 +2845,7 @@ def main() -> int:
         responded_ids: list[str] = []
         with ThreadPoolExecutor(max_workers=10) as pool:
             futures = [pool.submit(fetch_one_theater_schedule, sess, csrf, th, date_ymd) for th in kobis_targets]
+            futures.extend(pool.submit(fetch_one_lotte_only_schedule, th, date_ymd) for th in lotte_only_targets)
             for fut in futures:
                 tid, ok_flag, parsed_rows = fut.result()
                 if ok_flag:
@@ -2804,7 +2886,7 @@ def main() -> int:
                 sp_map = specials_matrix.setdefault(str(s["format"]), {})
                 sp_map[s["theaterId"]] = sp_map.get(s["theaterId"], 0) + 1
 
-        scanned_valid = [t["id"] for t in kobis_targets if t["id"] in responded_id_set] or [t["id"] for t in kobis_targets if t["id"] in open_theaters]
+        scanned_valid = [t["id"] for t in all_targets if t["id"] in responded_id_set] or [t["id"] for t in all_targets if t["id"] in open_theaters]
         covered_seoul = [tid for tid in seoul_ids if tid in responded_id_set]
         covered_gg = [tid for tid in gg_ids if tid in responded_id_set]
 
