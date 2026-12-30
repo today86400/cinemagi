@@ -11,7 +11,7 @@ const DEFAULT_CLUB_TOKEN_HASH = '241b9d8896bd464447544b61c0794382bb2b21772e13e5d
 function buildCorsHeaders(request) {
   const reqOrigin = request?.headers?.get('Origin') || '';
   const selfOrigin = request ? new URL(request.url).origin : '';
-  const headers = { Vary: 'Origin' };
+  const headers = { Vary: 'Origin, X-Club-Token' };
   if (reqOrigin && reqOrigin === selfOrigin) {
     headers['Access-Control-Allow-Origin'] = selfOrigin;
     headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS';
@@ -93,7 +93,14 @@ export async function onRequestGet(context) {
   const cacheKey = new Request(reqUrl.toString(), { method: 'GET' });
   const cached = await cache.match(cacheKey);
   if (cached) {
-    return cached;
+    return new Response(cached.body, {
+      status: cached.status,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'private, no-store, max-age=0',
+        ...buildCorsHeaders(request)
+      }
+    });
   }
 
   const upstream = new URL(`https://api.themoviedb.org/3/${path}`);
@@ -134,12 +141,19 @@ export async function onRequestGet(context) {
     }
 
     const data = await resp.json();
-    const out = jsonResponse(data, 200, {
+    const edgeOut = jsonResponse(data, 200, {
       'Cache-Control': `public, max-age=${CACHE_TTL_SECONDS}`
     });
+    context.waitUntil(cache.put(cacheKey, edgeOut));
 
-    context.waitUntil(cache.put(cacheKey, out.clone()));
-    return out;
+    return jsonResponse(
+      data,
+      200,
+      {
+        'Cache-Control': 'private, no-store, max-age=0'
+      },
+      request
+    );
   } catch (err) {
     return jsonResponse(
       { ok: false, error: 'TMDB 서버에 연결하지 못했습니다.', detail: String(err?.message || err) },

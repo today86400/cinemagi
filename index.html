@@ -149,8 +149,7 @@
     .badge-early { background-color: rgba(244, 63, 94, 0.18); color: #fda4af; }
     .badge-night { background-color: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
     .badge-event { background-color: rgba(245, 158, 11, 0.20); color: #fcd34d; }
-    .badge-minor { background-color: rgba(244, 63, 94, 0.20); color: #fda4af; }
-    .btn-minor-idle { background-color: var(--bg-elevated); color: #fda4af; border-color: rgba(244, 63, 94, 0.34); }
+
     .brand-cgv { background-color: rgba(244, 63, 94, 0.15); color: #fb7185; border-color: rgba(244, 63, 94, 0.32); }
     .brand-lotte { background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.32); }
     .brand-megabox { background-color: rgba(99, 102, 241, 0.16); color: #818cf8; border-color: rgba(99, 102, 241, 0.34); }
@@ -168,8 +167,7 @@
     html[data-theme="light"] .badge-early { background-color: rgba(225, 29, 72, 0.12); color: #be123c; }
     html[data-theme="light"] .badge-night { background-color: rgba(79, 70, 229, 0.12); color: #3730a3; }
     html[data-theme="light"] .badge-event { background-color: rgba(217, 119, 6, 0.14); color: #b45309; }
-    html[data-theme="light"] .badge-minor { background-color: rgba(225, 29, 72, 0.12); color: #be123c; }
-    html[data-theme="light"] .btn-minor-idle { background-color: var(--bg-elevated); color: #be123c; border-color: rgba(225, 29, 72, 0.36); }
+
     html[data-theme="light"] .brand-cgv { background-color: rgba(225, 29, 72, 0.10); color: #be123c; border-color: rgba(225, 29, 72, 0.32); }
     html[data-theme="light"] .brand-lotte { background-color: rgba(217, 119, 6, 0.11); color: #b45309; border-color: rgba(217, 119, 6, 0.34); }
     html[data-theme="light"] .brand-megabox { background-color: rgba(67, 56, 202, 0.10); color: #3730a3; border-color: rgba(67, 56, 202, 0.30); }
@@ -321,7 +319,7 @@
       <div id="movieGridContainer"></div>
     </section>
 
-    <!-- 2. 찾기 탭 (슬림 3단 컨트롤 + 소규모작 원탭 필터 + 극장 미리보기 접기) -->
+    <!-- 2. 찾기 탭 (슬림 2단 컨트롤 + 구 선택 시 세부 영화관 복수 선택 칩 + 통합 시간 시트) -->
     <section id="view-schedule" class="hidden space-y-3">
       <div class="p-3 sm:p-3.5 rounded-2xl surface-card space-y-2.5">
         <!-- 1줄: 13일 날짜 스트립 + 조건 저장 북마크 -->
@@ -336,7 +334,7 @@
         <div id="savedCondBarSchedule" class="hidden flex-wrap items-center gap-1.5"></div>
         <div id="schedSelectedDistrictChips" class="hidden flex-wrap items-center gap-1.5"></div>
 
-        <!-- 2줄: 무엇을·어디서 (지역 통합 버튼 · 브랜드 · 소규모작 · 영화 선택 · 고정 폭 극장 검색 아이콘) -->
+        <!-- 2줄: 핵심 필터 한 줄 통합 (지역·영화관 · 극장 계열 · 시간 · 영화 + 극장명 검색 아이콘) -->
         <div class="pt-2 border-t border-subtle flex items-center gap-1.5">
           <div id="schedulePrimaryControlBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
           <button type="button" id="toggleSchedSearchBtn" aria-label="극장·구·시 이름 검색" title="극장·구·시 이름 검색" class="relative w-8 h-8 rounded-xl border surface-elevated text-sub hover:text-main flex items-center justify-center shrink-0 transition">
@@ -345,36 +343,10 @@
           </button>
         </div>
 
-        <!-- 3줄: 언제 (전체 / 오전 / 낮 / 저녁 / 밤 / 조조·심야 / ⏰ 시간 지정) -->
-        <div id="scheduleQuickTimeBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+        <!-- 조건부 펼침 1: 구·내 지역·관심 범위 선택 시 해당 범위의 세부 영화관 원탭 복수 선택 칩 -->
+        <div id="schedSubTheaterChipBar" class="hidden pt-1.5 border-t border-subtle items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
 
-        <!-- 조건부 펼침 1: 비는 시간 구간 바 (고정 DOM select로 포커스 유지 및 시간 역전 방어) -->
-        <div id="schedTimeWindowRow" class="hidden p-2.5 rounded-xl surface-elevated flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-sub shrink-0">비는 시간:</span>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <select id="scheduleStartSelect" aria-label="시작 시각 하한" class="surface-card text-main text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none">
-              <option value="all">시작 제한없음</option>
-              <option value="from09">09:00 이후</option>
-              <option value="from13">13:00 이후</option>
-              <option value="from18">18:00 이후</option>
-              <option value="from20">20:00 이후</option>
-            </select>
-            <span class="text-muted">~</span>
-            <select id="scheduleEndSelect" aria-label="종료 시각 상한" class="surface-card text-main text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none">
-              <option value="all">종료 제한없음</option>
-              <option value="780">13:00 이전 종료</option>
-              <option value="960">16:00 이전 종료</option>
-              <option value="1140">19:00 이전 종료</option>
-              <option value="1260">21:00 이전 종료</option>
-              <option value="1350">22:30 이전 종료</option>
-              <option value="1440">24:00 이전 종료</option>
-              <option value="1560">익일 02:00 이전</option>
-            </select>
-          </div>
-          <button type="button" data-action="clear-sched-time-window" class="text-[11px] font-bold accent-text hover:underline ml-auto">초기화</button>
-        </div>
-
-        <!-- 조건부 펼침 2: 극장·구·시 이름 검색창 (고정 DOM input으로 한글 IME 자모 분리 100% 방지!) -->
+        <!-- 조건부 펼침 2: 극장·구·시 이름 검색창 (고정 DOM input으로 한글 IME 자모 분리 100% 방지) -->
         <div id="schedSearchRow" class="hidden items-center gap-1.5">
           <div class="relative flex-1">
             <input type="text" id="schedTheaterKeywordInput" placeholder="극장명 또는 구·시 입력 (예: 코엑스, 라이카, 관악)" class="w-full surface-elevated rounded-xl pl-3 pr-14 py-2 text-xs text-main placeholder-slate-500 focus:outline-none accent-border" />
@@ -385,8 +357,8 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div class="inline-flex rounded-xl surface-elevated p-0.5" id="scheduleViewModeBar">
-          <button type="button" data-sched-mode="byMovie" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">영화별</button>
           <button type="button" data-sched-mode="byTheater" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">영화관별</button>
+          <button type="button" data-sched-mode="byMovie" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">영화별</button>
           <button type="button" data-sched-mode="byTime" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">시간순</button>
         </div>
         <div id="scheduleStatusText" class="text-xs text-sub font-bold"></div>
@@ -493,7 +465,7 @@
             <input type="text" id="favTheaterSearchInput" placeholder="극장명·구·시 검색" class="px-2.5 py-1 rounded-lg surface-elevated text-xs text-main focus:outline-none w-36 sm:w-44" />
           </div>
           <div class="flex flex-wrap rounded-lg surface-elevated p-0.5 text-[11px] gap-0.5" id="favTheaterFilterBar">
-            <button type="button" data-fav-region="all" class="px-2.5 py-0.5 rounded-md font-semibold">전체 브랜드</button>
+            <button type="button" data-fav-region="all" class="px-2.5 py-0.5 rounded-md font-semibold">전체</button>
             <button type="button" data-fav-region="CGV" class="px-2.5 py-0.5 rounded-md font-semibold">CGV</button>
             <button type="button" data-fav-region="롯데시네마" class="px-2.5 py-0.5 rounded-md font-semibold">롯데시네마</button>
             <button type="button" data-fav-region="메가박스" class="px-2.5 py-0.5 rounded-md font-semibold">메가박스</button>
@@ -582,11 +554,11 @@
       <div id="showtimeActionContent" class="p-5 space-y-4"></div>
     </div>
 
-    <!-- 4-2. 찾기 탭 지역·극장 빠른 선택 모달 -->
-    <div id="schedRegionModal" class="hidden w-full sm:max-w-md max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+    <!-- 4-2. 찾기 탭 지역·세부 영화관 복수 선택 모달 -->
+    <div id="schedRegionModal" class="hidden w-full sm:max-w-lg max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-main">찾기 지역 · 영화관 범위</h3>
-        <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
+        <h3 class="text-base font-extrabold text-main">지역 · 영화관 선택</h3>
+        <button type="button" data-close-modal="true" class="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-extrabold">완료</button>
       </div>
       <div class="p-5 overflow-y-auto space-y-4 text-xs">
         <div id="schedRegionModalQuickBtns" class="flex flex-wrap gap-2"></div>
@@ -599,24 +571,121 @@
             <span class="accent-text">선택 ›</span>
           </button>
         </div>
-        <div class="pt-3 border-t border-subtle space-y-1.5">
-          <label for="scheduleTheaterSelect" class="font-bold text-sub block">특정 영화관 1곳만 지정</label>
-          <select id="scheduleTheaterSelect" aria-label="영화관 선택" class="w-full surface-elevated text-main text-xs font-semibold rounded-xl px-3 py-2.5 focus:outline-none">
-            <option value="all">영화관 전체</option>
-          </select>
+        <div class="pt-3 border-t border-subtle space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="schedModalTheaterHeaderLabel" class="font-bold text-sub">현재 범위 세부 영화관 (복수 선택 가능)</span>
+            <button type="button" data-action="clear-sched-theaters" id="schedModalClearTheatersBtn" class="hidden text-[11px] font-extrabold accent-text hover:underline">전체 선택으로 초기화</button>
+          </div>
+          <div class="relative">
+            <input type="text" id="schedModalTheaterSearchInput" placeholder="현재 범위 내 영화관 빠른 필터" class="w-full surface-elevated rounded-xl pl-3 pr-12 py-2 text-xs text-main placeholder-slate-500 focus:outline-none accent-border" />
+            <button type="button" id="clearSchedModalTheaterSearchBtn" class="hidden absolute right-2.5 top-1.5 px-1.5 py-0.5 text-[11px] font-bold text-sub hover:text-main">지우기</button>
+          </div>
+          <div id="schedModalTheaterChecklist" class="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-0.5"></div>
         </div>
       </div>
     </div>
 
-    <!-- 4-3. 찾기 탭 브랜드 선택 모달 -->
+    <!-- 4-3. 찾기 탭 극장 계열 선택 모달 -->
     <div id="schedChainModal" class="hidden w-full sm:max-w-sm surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-main">영화관 브랜드 선택</h3>
-        <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl accent-bg text-xs font-extrabold">적용</button>
+        <h3 class="text-base font-extrabold text-main">극장 계열 · 독립관 선택</h3>
+        <button type="button" data-close-modal="true" class="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-extrabold">적용</button>
       </div>
       <div class="p-5 space-y-3">
-        <p class="text-[11px] text-sub">여러 브랜드를 함께 고를 수 있습니다.</p>
+        <p class="text-[11px] text-sub">원하는 멀티플렉스나 독립·예술극장을 여러 개 고를 수 있습니다.</p>
         <div id="scheduleChainBar" class="grid grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+
+    <!-- 4-3b. 찾기 탭 통합 상영 시간 조건 시트 (빠른 시간대 + 30분/1시간 단위 시작~종료 지정) -->
+    <div id="schedTimeModal" class="hidden w-full sm:max-w-md max-h-[88vh] surface-card rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-main">상영 시간 조건</h3>
+        <button type="button" data-close-modal="true" class="px-3.5 py-1.5 rounded-xl accent-bg text-xs font-extrabold">적용</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sub">빠른 시간대 (시작 시각 기준)</span>
+            <button type="button" data-action="clear-sched-time-window" class="text-[11px] font-bold accent-text hover:underline">시간 초기화</button>
+          </div>
+          <div id="schedTimePresetGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="pt-3 border-t border-subtle space-y-2.5">
+          <div>
+            <div class="font-bold text-sub">비는 시간 맞춤 지정 (이 사이에 보고 나올 수 있는 영화)</div>
+            <p class="text-[11px] text-muted mt-0.5">러닝타임을 더해 종료 시각 안에 끝나는 회차만 정확히 추려 줍니다.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label for="scheduleStartSelect" class="text-[11px] font-semibold text-sub block">언제부터 볼 수 있나요?</label>
+              <select id="scheduleStartSelect" aria-label="시작 시각 하한" class="w-full surface-elevated text-main text-xs font-bold rounded-xl px-3 py-2.5 focus:outline-none">
+                <option value="all">첫 회차부터 (제한 없음)</option>
+                <option value="min_420">07:00 이후 시작</option>
+                <option value="min_480">08:00 이후 시작</option>
+                <option value="min_540">09:00 이후 시작</option>
+                <option value="min_600">10:00 이후 시작</option>
+                <option value="min_660">11:00 이후 시작</option>
+                <option value="min_720">12:00 이후 시작</option>
+                <option value="min_780">13:00 이후 시작</option>
+                <option value="min_840">14:00 이후 시작</option>
+                <option value="min_900">15:00 이후 시작</option>
+                <option value="min_960">16:00 이후 시작</option>
+                <option value="min_1020">17:00 이후 시작</option>
+                <option value="min_1050">17:30 이후 시작</option>
+                <option value="min_1080">18:00 이후 시작</option>
+                <option value="min_1110">18:30 이후 시작</option>
+                <option value="min_1140">19:00 이후 시작</option>
+                <option value="min_1170">19:30 이후 시작</option>
+                <option value="min_1200">20:00 이후 시작</option>
+                <option value="min_1230">20:30 이후 시작</option>
+                <option value="min_1260">21:00 이후 시작</option>
+                <option value="min_1290">21:30 이후 시작</option>
+                <option value="min_1320">22:00 이후 시작</option>
+                <option value="min_1380">23:00 이후 시작</option>
+                <option value="min_1440">24:00(자정) 이후</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="scheduleEndSelect" class="text-[11px] font-semibold text-sub block">언제까지 끝나야 하나요?</label>
+              <select id="scheduleEndSelect" aria-label="종료 시각 상한" class="w-full surface-elevated text-main text-xs font-bold rounded-xl px-3 py-2.5 focus:outline-none">
+                <option value="all">끝나는 시각 무관</option>
+                <option value="660">11:00 이전 종료</option>
+                <option value="720">12:00 이전 종료</option>
+                <option value="780">13:00 이전 종료</option>
+                <option value="840">14:00 이전 종료</option>
+                <option value="900">15:00 이전 종료</option>
+                <option value="960">16:00 이전 종료</option>
+                <option value="1020">17:00 이전 종료</option>
+                <option value="1080">18:00 이전 종료</option>
+                <option value="1110">18:30 이전 종료</option>
+                <option value="1140">19:00 이전 종료</option>
+                <option value="1170">19:30 이전 종료</option>
+                <option value="1200">20:00 이전 종료</option>
+                <option value="1230">20:30 이전 종료</option>
+                <option value="1260">21:00 이전 종료</option>
+                <option value="1290">21:30 이전 종료</option>
+                <option value="1320">22:00 이전 종료</option>
+                <option value="1350">22:30 이전 종료</option>
+                <option value="1380">23:00 이전 종료</option>
+                <option value="1410">23:30 이전 종료</option>
+                <option value="1440">24:00(자정) 이전 종료</option>
+                <option value="1500">익일 01:00 이전 종료</option>
+                <option value="1560">익일 02:00 이전 종료</option>
+                <option value="1620">익일 03:00 이전 종료</option>
+              </select>
+            </div>
+          </div>
+          <div id="schedTimeSummaryBox" class="px-3 py-2 rounded-xl surface-elevated text-[11px] font-bold accent-text"></div>
+        </div>
+
+        <div class="pt-3 border-t border-subtle">
+          <button type="button" id="schedModalCheapBtn" data-action="toggle-sched-cheap" class="w-full py-2.5 px-3.5 rounded-xl border text-xs font-extrabold flex items-center justify-between transition surface-elevated text-main">
+            <span>🎟️ 조조·심야 할인 회차만 보기</span>
+            <span id="schedModalCheapStateText" class="text-[11px] text-sub">꺼짐</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -626,14 +695,11 @@
         <h3 class="text-base font-extrabold text-main">영화 고르기</h3>
         <button type="button" data-close-modal="true" class="px-3 py-1.5 rounded-xl surface-elevated text-xs font-semibold text-sub">닫기</button>
       </div>
-      <div class="p-4 border-b border-subtle flex items-center gap-2">
-        <div class="relative flex-1">
+      <div class="p-4 border-b border-subtle">
+        <div class="relative">
           <input type="text" id="schedMovieModalInput" placeholder="영화 제목·장르 검색" class="w-full surface-elevated rounded-xl pl-3 pr-12 py-2 text-xs text-main placeholder-slate-500 focus:outline-none accent-border" />
           <button type="button" id="clearSchedMovieModalInputBtn" class="hidden absolute right-2.5 top-1.5 px-1.5 py-0.5 text-[11px] font-bold text-sub hover:text-main">지우기</button>
         </div>
-        <button type="button" id="schedMovieModalMinorBtn" class="px-2.5 py-2 rounded-xl border text-xs font-extrabold shrink-0 transition">
-          💎 소규모작만
-        </button>
       </div>
       <div id="schedMovieModalList" class="p-4 overflow-y-auto space-y-1.5"></div>
     </div>
@@ -1331,20 +1397,6 @@
     "lotteDiv": "1|0001"
   },
   {
-    "id": "s09",
-    "name": "메가박스 동대문",
-    "brand": "메가박스",
-    "region": "서울",
-    "zone": "도심·용산권",
-    "district": "중구",
-    "address": "서울 중구 장충단로 247 굿모닝시티 9층",
-    "lat": 37.565,
-    "lng": 127.0078,
-    "specials": [],
-    "screens": 8,
-    "url": "https://www.megabox.co.kr/theater/time?brchNo=1003"
-  },
-  {
     "id": "s10",
     "name": "서울아트시네마",
     "brand": "독립·기타",
@@ -1360,22 +1412,6 @@
     "screens": 1,
     "url": "https://www.cinematheque.seoul.kr/",
     "theaCd": "001062"
-  },
-  {
-    "id": "s11",
-    "name": "충무로영상센터 오!재미동",
-    "brand": "독립·기타",
-    "region": "서울",
-    "zone": "도심·용산권",
-    "district": "중구",
-    "address": "서울 중구 퇴계로 지하 199 충무로역 B1",
-    "lat": 37.5613,
-    "lng": 126.9945,
-    "specials": [
-      "아트하우스·독립영화관"
-    ],
-    "screens": 1,
-    "url": "https://www.ohzemidong.co.kr/"
   },
   {
     "id": "s12",
@@ -1412,7 +1448,7 @@
     "screens": 8,
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1014",
     "theaCd": "001208",
-    "lotteId": "1013",
+    "lotteId": "1014",
     "lotteDiv": "1|0001"
   },
   {
@@ -1506,22 +1542,6 @@
     "theaCd": "001277",
     "lotteId": "1023",
     "lotteDiv": "1|0001"
-  },
-  {
-    "id": "s19",
-    "name": "KT&G 상상마당시네마 대치",
-    "brand": "독립·기타",
-    "region": "서울",
-    "zone": "강남·동남권",
-    "district": "강남구",
-    "address": "서울 강남구 영동대로 416 3층",
-    "lat": 37.5089,
-    "lng": 127.0632,
-    "specials": [
-      "아트하우스·독립영화관"
-    ],
-    "screens": 1,
-    "url": "https://www.dtryx.com/"
   },
   {
     "id": "s20",
@@ -1801,21 +1821,6 @@
     "theaCd": "001205"
   },
   {
-    "id": "s36",
-    "name": "메가박스 신촌",
-    "brand": "메가박스",
-    "region": "서울",
-    "zone": "홍대·서북권",
-    "district": "서대문구",
-    "address": "서울 서대문구 신촌역로 30 밀리오레 5층",
-    "lat": 37.5597,
-    "lng": 126.943,
-    "specials": [],
-    "screens": 8,
-    "url": "https://www.megabox.co.kr/theater/time?brchNo=1202",
-    "theaCd": "001117"
-  },
-  {
     "id": "s37",
     "name": "아트하우스 모모",
     "brand": "독립·기타",
@@ -1959,22 +1964,6 @@
     "lotteDiv": "1|0001"
   },
   {
-    "id": "s45",
-    "name": "쇼타임즈",
-    "brand": "독립·기타",
-    "region": "서울",
-    "zone": "영등포·서남권",
-    "district": "영등포구",
-    "address": "서울 영등포구 여의대방로65길 20 신관 B2",
-    "lat": 37.5133,
-    "lng": 126.9264,
-    "specials": [
-      "아트하우스·독립영화관"
-    ],
-    "screens": 1,
-    "url": "https://www.dtryx.com/"
-  },
-  {
     "id": "s46",
     "name": "씨네Q 신도림",
     "brand": "씨네Q",
@@ -2044,7 +2033,7 @@
     "screens": 6,
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1013",
     "theaCd": "001202",
-    "lotteId": "1012",
+    "lotteId": "1013",
     "lotteDiv": "1|0001"
   },
   {
@@ -2253,7 +2242,7 @@
     "screens": 5,
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1012",
     "theaCd": "001198",
-    "lotteId": "1014",
+    "lotteId": "1012",
     "lotteDiv": "1|0001"
   },
   {
@@ -2272,22 +2261,6 @@
     "theaCd": "001155",
     "lotteId": "1007",
     "lotteDiv": "1|0001"
-  },
-  {
-    "id": "s63",
-    "name": "자체휴강시네마",
-    "brand": "독립·기타",
-    "region": "서울",
-    "zone": "영등포·서남권",
-    "district": "관악구",
-    "address": "서울 관악구 인헌12길 42 B1",
-    "lat": 37.4769,
-    "lng": 126.9639,
-    "specials": [
-      "아트하우스·독립영화관"
-    ],
-    "screens": 1,
-    "url": "https://www.instagram.com/"
   },
   {
     "id": "s64",
@@ -2643,22 +2616,6 @@
     "theaCd": "001240"
   },
   {
-    "id": "s84",
-    "name": "한국영상자료원 시네마테크KOFA",
-    "brand": "독립·기타",
-    "region": "서울",
-    "zone": "홍대·서북권",
-    "district": "마포구",
-    "address": "서울 마포구 월드컵북로 400",
-    "lat": 37.5765,
-    "lng": 126.9013,
-    "specials": [
-      "아트하우스·독립영화관"
-    ],
-    "screens": 3,
-    "url": "https://www.koreafilm.or.kr/"
-  },
-  {
     "id": "s88",
     "theaCd": "001245",
     "name": "CINE de CHEF 용산아이파크몰",
@@ -2834,23 +2791,6 @@
     ],
     "screens": 4,
     "url": "https://www.dtryx.com/"
-  },
-  {
-    "id": "s96",
-    "theaCd": "001195",
-    "lotteId": "1010",
-    "lotteDiv": "1|0001",
-    "name": "롯데시네마 합정",
-    "brand": "롯데시네마",
-    "region": "서울",
-    "zone": "홍대·서북권",
-    "district": "마포구",
-    "address": "서울 마포구 양화로 45 메세나폴리스 2층",
-    "lat": 37.5509,
-    "lng": 126.9138,
-    "specials": [],
-    "screens": 5,
-    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1010"
   },
   {
     "id": "g001",
@@ -4142,10 +4082,7 @@
       "프리미엄관"
     ],
     "screens": 6,
-    "url": "https://cgv.co.kr/cnm/movieBook/cinema",
-    "extraTheaCds": [
-      "002107"
-    ]
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
   },
   {
     "id": "g079",
@@ -4267,10 +4204,7 @@
       "프리미엄관"
     ],
     "screens": 6,
-    "url": "https://cgv.co.kr/cnm/movieBook/cinema",
-    "extraTheaCds": [
-      "002205"
-    ]
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
   },
   {
     "id": "g086",
@@ -5104,10 +5038,7 @@
       "프리미엄관"
     ],
     "screens": 6,
-    "url": "https://www.megabox.co.kr/theater/time",
-    "extraTheaCds": [
-      "002277"
-    ]
+    "url": "https://www.megabox.co.kr/theater/time"
   },
   {
     "id": "g137",
@@ -5124,10 +5055,7 @@
       "프리미엄관"
     ],
     "screens": 6,
-    "url": "https://www.cineq.co.kr/",
-    "extraTheaCds": [
-      "002277"
-    ]
+    "url": "https://www.cineq.co.kr/"
   },
   {
     "id": "g138",
@@ -5179,10 +5107,7 @@
       "프리미엄관"
     ],
     "screens": 6,
-    "url": "https://cgv.co.kr/cnm/movieBook/cinema",
-    "extraTheaCds": [
-      "002277"
-    ]
+    "url": "https://cgv.co.kr/cnm/movieBook/cinema"
   },
   {
     "id": "g141",
@@ -5331,24 +5256,22 @@
       },
       myRegionTemp: [],
 
-      // 찾기 탭
+      // 찾기 탭 (기본 보기: 영화관별 · 특정 영화 선택 시 극장 비교 뷰 자동 전환)
       schedRegion: ['all', '서울', '경기', 'my', 'fav'].includes(saved?.schedRegion) ? saved.schedRegion : (initialRegionMode === 'all' ? '서울' : initialRegionMode),
       schedDistricts: Array.isArray(saved?.schedDistricts) ? saved.schedDistricts : [],
       schedChains: ['all'],
       schedDate: DATES[0].code,
-      schedTheater: 'all',
+      schedTheaters: [],
+      schedModalTheaterQuery: '',
       schedTheaterKeyword: '',
-      schedMinorOnly: false,
-      schedCustomTimeOpen: false,
       schedSearchOpen: false,
       schedExpandedMovies: {},
       schedMovieModalQuery: '',
-      schedMovieModalMinorOnly: false,
       schedMovie: 'all',
       schedStartRange: 'all',
       schedEndMax: 'all',
       schedCheapOnly: false,
-      schedViewMode: 'byMovie',
+      schedViewMode: 'byTheater',
       schedPageLimit: 50,
 
       // 특수관 탭 (초기 포맷 제한 없음: 전체 특수관)
@@ -5444,6 +5367,7 @@
     const TOGETHER_STATE = {
       items: [],
       byKey: new Map(),
+      togglingKeys: new Set(),
       kvUnbound: false,
       loading: false,
       lastFetchedAt: 0
@@ -5713,12 +5637,28 @@
       return THEATERS.filter((th) => matchTheaterZoneOrRegion(th, state.detailRegion));
     }
 
-    function getTargetTheatersForSchedule() {
-      const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
+    function getCandidateTheatersForScheduleScope() {
       return THEATERS.filter((th) => {
         if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return false;
         if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
-        if (state.schedTheater !== 'all' && th.id !== state.schedTheater) return false;
+        return true;
+      }).sort((a, b) => compareTheaterIdsByPriority(a.id, b.id));
+    }
+
+    function pruneSchedTheatersToScope() {
+      if (!Array.isArray(state.schedTheaters) || state.schedTheaters.length === 0) return;
+      const validIds = new Set(getCandidateTheatersForScheduleScope().map((t) => t.id));
+      state.schedTheaters = state.schedTheaters.filter((id) => validIds.has(id));
+    }
+
+    function getTargetTheatersForSchedule() {
+      pruneSchedTheatersToScope();
+      const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
+      const pickedSet = state.schedTheaters.length > 0 ? new Set(state.schedTheaters) : null;
+      return THEATERS.filter((th) => {
+        if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return false;
+        if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
+        if (pickedSet && !pickedSet.has(th.id)) return false;
         if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return false;
         return true;
       });
@@ -5927,8 +5867,8 @@
       if (typeof onProgressRender === 'function') onProgressRender();
 
       const chunks = [];
-      for (let i = 0; i < missingPairs.length; i += 14) {
-        chunks.push(missingPairs.slice(i, i + 14));
+      for (let i = 0; i < missingPairs.length; i += 10) {
+        chunks.push(missingPairs.slice(i, i + 10));
       }
 
       const worker = async () => {
@@ -6291,9 +6231,10 @@
         ...(ALL_DISTRICTS.includes(state.schedRegion) ? [state.schedRegion] : [])
       ]);
       const favSet = new Set(state.favTheaters);
+      const pickedSet = new Set(state.schedTheaters || []);
       pool.sort((a, b) => {
-        const pa = (favSet.has(a.id) ? 4 : 0) + (prioDistricts.has(a.district) ? 2 : 0);
-        const pb = (favSet.has(b.id) ? 4 : 0) + (prioDistricts.has(b.district) ? 2 : 0);
+        const pa = (pickedSet.has(a.id) ? 8 : 0) + (favSet.has(a.id) ? 4 : 0) + (prioDistricts.has(a.district) ? 2 : 0);
+        const pb = (pickedSet.has(b.id) ? 8 : 0) + (favSet.has(b.id) ? 4 : 0) + (prioDistricts.has(b.district) ? 2 : 0);
         return pb - pa;
       });
       return pool;
@@ -6381,29 +6322,33 @@
           renderMovieDetailModalBody();
         }
 
-        // 추가 롯데시네마 배치(경기 잔여 좌석) 병렬 보강
-        if (!customRemote && Array.isArray(data?.pendingLotteScopes) && data.pendingLotteScopes.length > 0) {
-          Promise.all(
+        // 추가 롯데시네마 배치(경기 잔여 좌석) 병렬 보강 — 성공 지점은 KOBIS 관 이름 중복을 제거하고, 실패 지점은 아래 KOBIS 스트리밍으로 자동 폴백
+        let pendingLottePromise = Promise.resolve();
+        const hasPendingLotte = !customRemote && Array.isArray(data?.pendingLotteScopes) && data.pendingLotteScopes.length > 0;
+        if (hasPendingLotte) {
+          pendingLottePromise = Promise.all(
             data.pendingLotteScopes.map((sc) =>
               fetch(`/api/showtimes?date=${encodeURIComponent(dateCode)}&onlyLotte=1&lotteScope=${encodeURIComponent(sc)}`)
                 .then((r) => (r.ok ? r.json() : null))
                 .catch(() => null)
             )
           ).then((lottePayloads) => {
-            let added = false;
-            const curList = [...(SHOWTIME_DATE_CACHE.get(dateCode) || [])];
+            const freshLotteShows = [];
+            const activeLotteIds = new Set();
             lottePayloads.forEach((lp) => {
               if (!lp || !lp.ok) return;
               (lp.coveredTheaterIds || []).forEach((id) => covSet.add(id));
               if (Array.isArray(lp.movies)) mergeLiveCatalogMetadata({ theaters: [], movies: lp.movies });
               if (Array.isArray(lp.showtimes) && lp.showtimes.length > 0) {
                 relinkShowtimesToMovies(lp.showtimes);
-                curList.push(...lp.showtimes);
-                added = true;
+                (lp.activeTheaterIds || lp.showtimes.map((s) => s.theaterId)).forEach((id) => activeLotteIds.add(id));
+                freshLotteShows.push(...lp.showtimes);
               }
             });
-            if (added) {
-              SHOWTIME_DATE_CACHE.set(dateCode, mergeAndDedupShowtimesList(curList));
+            if (freshLotteShows.length > 0) {
+              const prevAll = SHOWTIME_DATE_CACHE.get(dateCode) || [];
+              const nonOverlappingPrev = prevAll.filter((s) => !activeLotteIds.has(s.theaterId));
+              SHOWTIME_DATE_CACHE.set(dateCode, mergeAndDedupShowtimesList([...freshLotteShows, ...nonOverlappingPrev]));
               syncMovieFormatsFromShowtimes();
               renderAll();
               if (!document.getElementById('movieDetailModal').classList.contains('hidden')) renderMovieDetailModalBody();
@@ -6411,16 +6356,10 @@
           });
         }
 
-        // 정적 피드에 아직 없는 극장들을 팝콘각 방식 마이크로 청크(4개 -> 12개)로 스트리밍 조회
-        // (롯데시네마 중 실시간 좌석 API(lotteId)로 이미 병렬 조회 중인 지점은 중복 요청 방지)
+        // 정적 피드에 아직 없는 극장들을 마이크로 청크(4개 -> 12개)로 스트리밍 조회 + 롯데 API 장애 시 KOBIS 자동 백업
         if (!customRemote) {
-          const pendingLotteActive = Array.isArray(data?.pendingLotteScopes) && data.pendingLotteScopes.length > 0;
-          const remainingKobis = targetPool.filter((t) => {
-            if (!t.theaCd || covSet.has(t.id)) return false;
-            if (pendingLotteActive && t.brand === '롯데시네마' && t.lotteId) return false;
-            return true;
-          });
-          if (remainingKobis.length > 0) {
+          const runKobisStreamingForPool = async (poolToFetch) => {
+            if (!poolToFetch || poolToFetch.length === 0) return;
             if (INFLIGHT_DATE_CHUNKS.has(dateCode)) {
               INFLIGHT_DATE_CHUNKS.get(dateCode).abort();
             }
@@ -6428,13 +6367,13 @@
             INFLIGHT_DATE_CHUNKS.set(dateCode, chunkCtrl);
 
             let loadedChunkTheaters = 0;
-            const totalChunkTheaters = remainingKobis.length;
+            const totalChunkTheaters = poolToFetch.length;
             LIVE_API_STATE.chunkProgressByDate.set(dateCode, { loaded: 0, total: totalChunkTheaters });
 
             const chunks = [];
-            for (let i = 0; i < remainingKobis.length; ) {
+            for (let i = 0; i < poolToFetch.length; ) {
               const step = i < 8 ? 4 : 12;
-              chunks.push(remainingKobis.slice(i, i + step));
+              chunks.push(poolToFetch.slice(i, i + step));
               i += step;
             }
 
@@ -6486,6 +6425,23 @@
             LIVE_API_STATE.chunkProgressByDate.delete(dateCode);
             if (INFLIGHT_DATE_CHUNKS.get(dateCode) === chunkCtrl) {
               INFLIGHT_DATE_CHUNKS.delete(dateCode);
+            }
+          };
+
+          const initialRemainingKobis = targetPool.filter((t) => {
+            if (!t.theaCd || covSet.has(t.id)) return false;
+            if (hasPendingLotte && t.brand === '롯데시네마' && t.lotteId) return false;
+            return true;
+          });
+          await runKobisStreamingForPool(initialRemainingKobis);
+
+          if (hasPendingLotte) {
+            await pendingLottePromise;
+            const fallbackLotteKobis = targetPool.filter(
+              (t) => t.brand === '롯데시네마' && t.lotteId && t.theaCd && !covSet.has(t.id)
+            );
+            if (fallbackLotteKobis.length > 0) {
+              await runKobisStreamingForPool(fallbackLotteKobis);
             }
           }
         }
@@ -6567,7 +6523,10 @@
         payloads.forEach((data) => {
           if (!data || data.ok === false || !Array.isArray(data.showtimes)) return;
           mergeLiveCatalogMetadata({ theaters: data.theaters || [], movies: [] });
-          (data.coveredTheaterIds || []).forEach((id) => refreshedIds.add(id));
+          const activeIds = Array.isArray(data.activeTheaterIds)
+            ? data.activeTheaterIds
+            : data.showtimes.map((s) => s.theaterId);
+          activeIds.forEach((id) => refreshedIds.add(id));
           freshLotte.push(...data.showtimes);
         });
         if (refreshedIds.size === 0) return;
@@ -6743,10 +6702,12 @@
 
     async function toggleTogetherItem(itemPayload) {
       if (!itemPayload || !itemPayload.key) return;
+      if (TOGETHER_STATE.togglingKeys.has(itemPayload.key)) return;
       if (TOGETHER_STATE.kvUnbound) {
         showToast('Cloudflare 설정 → 바인딩에 SHARE_KV를 연결해 주세요.');
         return;
       }
+      TOGETHER_STATE.togglingKeys.add(itemPayload.key);
       try {
         const resp = await fetch('/api/together', {
           method: 'POST',
@@ -6776,6 +6737,8 @@
         }
       } catch (e) {
         showToast('네트워크 연결을 확인해 주세요.');
+      } finally {
+        TOGETHER_STATE.togglingKeys.delete(itemPayload.key);
       }
     }
 
@@ -7743,17 +7706,44 @@
         `<button type="button" data-action="clear-districts-scope" data-scope="${targetScope}" class="text-[11px] text-sub hover:underline ml-1">해제</button>`;
     }
 
+    const LEGACY_START_CODE_TO_MIN = { from09: 540, from13: 780, from18: 1080, from20: 1200 };
+
+    function parseCustomStartMinutes(filterVal) {
+      if (typeof filterVal === 'string' && /^min_\d+$/.test(filterVal)) {
+        return Number(filterVal.slice(4));
+      }
+      if (Object.prototype.hasOwnProperty.call(LEGACY_START_CODE_TO_MIN, filterVal)) {
+        return LEGACY_START_CODE_TO_MIN[filterVal];
+      }
+      return null;
+    }
+
+    function normalizeSavedStartRangeCode(filterVal) {
+      if (Object.prototype.hasOwnProperty.call(LEGACY_START_CODE_TO_MIN, filterVal)) {
+        return `min_${LEGACY_START_CODE_TO_MIN[filterVal]}`;
+      }
+      return filterVal || 'all';
+    }
+
+    function getStartLowerBoundMinutes(filterVal) {
+      const customMin = parseCustomStartMinutes(filterVal);
+      if (customMin !== null) return customMin;
+      if (filterVal === 'morning') return 6 * 60;
+      if (filterVal === 'day') return 12 * 60;
+      if (filterVal === 'evening') return 17 * 60;
+      if (filterVal === 'night') return 21 * 60;
+      return 0;
+    }
+
     // effectiveMinutes 기준 시간대 필터 (00:xx~05:59 심야가 오전에 섞이지 않음)
     function matchStartTimeFilter(effMins, filterVal) {
-      if (filterVal === 'all') return true;
+      if (!filterVal || filterVal === 'all') return true;
+      const customMin = parseCustomStartMinutes(filterVal);
+      if (customMin !== null) return effMins >= customMin;
       if (filterVal === 'morning') return effMins >= 6 * 60 && effMins < 12 * 60;
       if (filterVal === 'day') return effMins >= 12 * 60 && effMins < 17 * 60;
       if (filterVal === 'evening') return effMins >= 17 * 60 && effMins < 21 * 60;
       if (filterVal === 'night') return effMins >= 21 * 60;
-      if (filterVal === 'from09') return effMins >= 9 * 60;
-      if (filterVal === 'from13') return effMins >= 13 * 60;
-      if (filterVal === 'from18') return effMins >= 18 * 60;
-      if (filterVal === 'from20') return effMins >= 20 * 60;
       return true;
     }
 
@@ -8170,46 +8160,56 @@
     }
 
     // =========================================================================
-    // 9. 찾기 탭 렌더링 (슬림 3단 컨트롤 + 소규모작 원탭 필터 + 한글 IME 안전 모달)
+    // 9. 찾기 탭 렌더링 (2단 슬림 필터 + 구 내 세부 영화관 복수 선택 + 통합 시간 시트)
     // =========================================================================
-    const SCHED_START_MIN_MAP = { from09: 540, from13: 780, from18: 1080, from20: 1200 };
-
-    function isCustomStartRangeCode(val) {
-      return Object.prototype.hasOwnProperty.call(SCHED_START_MIN_MAP, val);
+    function formatClockFromEffectiveMinutes(mins, compact = false) {
+      const n = Number(mins);
+      if (!Number.isFinite(n)) return '';
+      if (n === 1440) return compact ? '24시' : '24:00';
+      const overDay = n > 1440;
+      const adj = overDay ? n - 1440 : n;
+      const hh = Math.floor(adj / 60);
+      const mm = adj % 60;
+      const prefix = overDay ? '익일 ' : '';
+      if (compact && mm === 0) {
+        return `${overDay ? '익일' : ''}${hh}시`;
+      }
+      return `${prefix}${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     }
 
-    // 스트리밍 로딩 중에도 대형 상업 블록버스터가 소규모작으로 깜빡이지 않도록 안정화된 판별식
-    function isMinorScreeningMovie(mv, fullDateShows = null) {
-      if (!mv) return false;
-      const rate = Number(mv.bookingRate || 0);
-      if (rate >= 7.0) return false;
-      if (mv.isRerelease) return true;
-      if (Array.isArray(mv.formats) && mv.formats.includes('아트하우스·독립영화관') && rate < 5.0) {
-        return true;
-      }
-      const shows = Array.isArray(fullDateShows) ? fullDateShows : peekShowtimesForDate(state.schedDate);
-      const totalLoadedTheaters = new Set(shows.map((s) => s.theaterId)).size;
-      let mvTheaters = new Set();
-      let hasIndieVenue = false;
-      for (const s of shows) {
-        if (s.movieId !== mv.id) continue;
-        mvTheaters.add(s.theaterId);
-        const th = getTheater(s.theaterId);
-        if ((th && th.brand === '독립·기타') || s.format === '아트하우스·독립영화관') {
-          hasIndieVenue = true;
+    function buildSchedTimePillSummary() {
+      const sr = state.schedStartRange;
+      const em = state.schedEndMax;
+      const cheap = state.schedCheapOnly;
+      if (sr === 'all' && em === 'all' && !cheap) return '';
+
+      const parts = [];
+      const presetMap = {
+        morning: '오전(06~12)',
+        day: '오후(12~17)',
+        evening: '저녁(17~21)',
+        night: '밤(21~)'
+      };
+      const customStart = parseCustomStartMinutes(sr);
+      if (customStart !== null && em !== 'all') {
+        parts.push(`${formatClockFromEffectiveMinutes(customStart, true)}~${formatClockFromEffectiveMinutes(Number(em), true)}종료`);
+      } else {
+        if (presetMap[sr]) {
+          parts.push(presetMap[sr]);
+        } else if (customStart !== null) {
+          parts.push(`${formatClockFromEffectiveMinutes(customStart, true)}~`);
+        }
+        if (em !== 'all') {
+          parts.push(`~${formatClockFromEffectiveMinutes(Number(em), true)}종료`);
         }
       }
-      if (hasIndieVenue && rate < 5.0) return true;
-      if (totalLoadedTheaters >= 12) {
-        const cap = Math.max(4, Math.ceil(totalLoadedTheaters * 0.15));
-        if (mvTheaters.size > 0 && mvTheaters.size <= cap && rate < 4.5) return true;
-      }
-      return rate > 0 && rate < 1.8;
+      if (cheap) parts.push('조조·심야');
+      return parts.join(' · ');
     }
 
     function renderChainBar() {
       const chains = [
-        { code: 'all', label: '전체 브랜드' },
+        { code: 'all', label: '전체 극장' },
         { code: '독립·기타', label: '독립·기타' },
         { code: 'CGV', label: 'CGV' },
         { code: '롯데시네마', label: '롯데시네마' },
@@ -8232,6 +8232,7 @@
     }
 
     function renderSchedRegionModalBody() {
+      pruneSchedTheatersToScope();
       const box = document.getElementById('schedRegionModalQuickBtns');
       if (!box) return;
       const hasMy = state.myRegion.districts.length > 0;
@@ -8249,7 +8250,11 @@
 
       box.innerHTML = opts
         .map((r) => {
-          const active = state.schedDistricts.length === 0 && state.schedTheater === 'all' && state.schedRegion === r.code && (r.code !== 'my' || hasMy);
+          const active =
+            state.schedDistricts.length === 0 &&
+            state.schedTheaters.length === 0 &&
+            state.schedRegion === r.code &&
+            (r.code !== 'my' || hasMy);
           return `
             <button type="button" data-sched-region="${escapeHtml(r.code)}" class="px-3 py-2 rounded-xl border text-xs font-bold transition ${
               active ? 'accent-bg border-transparent' : 'surface-elevated text-main hover:border-strong'
@@ -8265,40 +8270,141 @@
             ? `구·시 선택됨 (${state.schedDistricts.join(', ')})`
             : '구·시 52곳 직접 선택';
       }
+
+      renderSchedModalTheaterChecklist();
+    }
+
+    function renderSchedModalTheaterChecklist() {
+      const listBox = document.getElementById('schedModalTheaterChecklist');
+      const hdrLbl = document.getElementById('schedModalTheaterHeaderLabel');
+      const clearBtn = document.getElementById('schedModalClearTheatersBtn');
+      const clearQBtn = document.getElementById('clearSchedModalTheaterSearchBtn');
+      const searchInp = document.getElementById('schedModalTheaterSearchInput');
+      if (!listBox) return;
+
+      const candidates = getCandidateTheatersForScheduleScope();
+      const q = (state.schedModalTheaterQuery || '').trim().toLowerCase();
+      if (searchInp && document.activeElement !== searchInp) {
+        searchInp.value = state.schedModalTheaterQuery || '';
+      }
+      if (clearQBtn) clearQBtn.classList.toggle('hidden', q.length === 0);
+      if (clearBtn) clearBtn.classList.toggle('hidden', state.schedTheaters.length === 0);
+      if (hdrLbl) {
+        hdrLbl.textContent =
+          state.schedTheaters.length > 0
+            ? `세부 영화관 선택됨 (${state.schedTheaters.length}/${candidates.length}곳)`
+            : `현재 범위 세부 영화관 (${candidates.length}곳 · 복수 선택 가능)`;
+      }
+
+      const visibleList = q
+        ? candidates.filter(
+            (t) =>
+              t.name.toLowerCase().includes(q) ||
+              (t.district || '').toLowerCase().includes(q) ||
+              (t.brand || '').toLowerCase().includes(q)
+          )
+        : candidates;
+
+      if (visibleList.length === 0) {
+        listBox.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-sub">${
+          candidates.length === 0 ? '현재 선택된 범위에 해당하는 영화관이 없습니다.' : '검색어와 일치하는 영화관이 없습니다.'
+        }</div>`;
+        return;
+      }
+
+      const pickedSet = new Set(state.schedTheaters);
+      listBox.innerHTML = visibleList
+        .map((t) => {
+          const checked = pickedSet.has(t.id);
+          return `
+            <button type="button" data-action="toggle-sched-theater" data-theater-id="${escapeHtml(t.id)}" class="px-3 py-2 rounded-xl border text-left text-xs flex items-center justify-between gap-2 transition ${
+              checked ? 'accent-border accent-soft-bg accent-text font-extrabold' : 'surface-elevated text-main hover:border-strong font-semibold'
+            }">
+              <span class="truncate"><span class="text-[10px] text-sub mr-1">[${escapeHtml(t.district)}]</span>${escapeHtml(t.name)}</span>
+              <span class="text-[11px] shrink-0">${checked ? '✓' : ''}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderSchedTimeModalBody() {
+      syncScheduleTimeWindowGuard();
+      const grid = document.getElementById('schedTimePresetGrid');
+      const cheapBtn = document.getElementById('schedModalCheapBtn');
+      const cheapStateTxt = document.getElementById('schedModalCheapStateText');
+      const summaryBox = document.getElementById('schedTimeSummaryBox');
+
+      const hasCustomStart = parseCustomStartMinutes(state.schedStartRange) !== null;
+      const presets = [
+        { k: 'all', title: '전체 시간', sub: '시간 제한 없음' },
+        { k: 'morning', title: '오전', sub: '06:00 ~ 12:00 시작' },
+        { k: 'day', title: '오후', sub: '12:00 ~ 17:00 시작' },
+        { k: 'evening', title: '저녁', sub: '17:00 ~ 21:00 시작' },
+        { k: 'night', title: '밤·심야', sub: '21:00 이후 시작' }
+      ];
+
+      if (grid) {
+        grid.innerHTML = presets
+          .map((p) => {
+            const active =
+              p.k === 'all'
+                ? state.schedStartRange === 'all' && state.schedEndMax === 'all'
+                : !hasCustomStart && state.schedStartRange === p.k;
+            return `
+              <button type="button" data-action="pick-quick-time" data-time="${p.k}" class="p-2.5 rounded-xl border text-left transition ${
+                active ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
+              }">
+                <div class="text-xs font-extrabold">${escapeHtml(p.title)}</div>
+                <div class="text-[10px] ${active ? 'accent-text opacity-90' : 'text-sub'} mt-0.5">${escapeHtml(p.sub)}</div>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      if (cheapBtn) {
+        cheapBtn.className = `w-full py-2.5 px-3.5 rounded-xl border text-xs font-extrabold flex items-center justify-between transition ${
+          state.schedCheapOnly ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
+        }`;
+      }
+      if (cheapStateTxt) {
+        cheapStateTxt.textContent = state.schedCheapOnly ? '적용 중 ✓' : '꺼짐';
+        cheapStateTxt.className = `text-[11px] font-extrabold ${state.schedCheapOnly ? 'accent-text' : 'text-sub'}`;
+      }
+
+      if (summaryBox) {
+        const pillSummary = buildSchedTimePillSummary();
+        summaryBox.textContent = pillSummary
+          ? `현재 적용: ${pillSummary}`
+          : '현재 시간 제한 없이 해당 날짜의 전체 상영 회차를 표시합니다.';
+      }
     }
 
     function renderSchedMovieModalList() {
       const listEl = document.getElementById('schedMovieModalList');
-      const minorBtn = document.getElementById('schedMovieModalMinorBtn');
       const clearBtn = document.getElementById('clearSchedMovieModalInputBtn');
       if (!listEl) return;
 
       const q = (state.schedMovieModalQuery || '').trim().toLowerCase();
       if (clearBtn) clearBtn.classList.toggle('hidden', q.length === 0);
-      if (minorBtn) {
-        minorBtn.className = `px-2.5 py-2 rounded-xl border text-xs font-extrabold shrink-0 transition ${
-          state.schedMovieModalMinorOnly
-            ? 'accent-bg border-transparent shadow-sm'
-            : 'btn-minor-idle'
-        }`;
-      }
 
       const fullDateShows = getShowtimesForDate(state.schedDate);
       const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
+      const pickedSet = state.schedTheaters.length > 0 ? new Set(state.schedTheaters) : null;
       const theaterCountByMovie = new Map();
       fullDateShows.forEach((s) => {
         const th = getTheater(s.theaterId);
         if (!th) return;
         if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return;
         if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return;
-        if (state.schedTheater !== 'all' && s.theaterId !== state.schedTheater) return;
+        if (pickedSet && !pickedSet.has(s.theaterId)) return;
         if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return;
         if (!theaterCountByMovie.has(s.movieId)) theaterCountByMovie.set(s.movieId, new Set());
         theaterCountByMovie.get(s.movieId).add(s.theaterId);
       });
 
       const filteredMovies = MOVIES.filter((m) => {
-        if (state.schedMovieModalMinorOnly && !isMinorScreeningMovie(m, fullDateShows)) return false;
         if (q) {
           const inTitle = m.title.toLowerCase().includes(q) || (m.originalTitle || '').toLowerCase().includes(q);
           const inGenre = (m.genres || []).some((g) => g.toLowerCase().includes(q));
@@ -8309,7 +8415,6 @@
         const ca = theaterCountByMovie.get(a.id)?.size || 0;
         const cb = theaterCountByMovie.get(b.id)?.size || 0;
         if ((ca > 0) !== (cb > 0)) return cb > 0 ? 1 : -1;
-        if (state.schedMovieModalMinorOnly) return (ca || 999) - (cb || 999);
         return (b.bookingRate || 0) - (a.bookingRate || 0);
       });
 
@@ -8318,7 +8423,7 @@
         <button type="button" data-action="pick-quick-movie" data-movie-id="all" class="w-full p-2.5 rounded-xl border text-left text-xs font-extrabold flex items-center justify-between transition ${
           allActive ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
         }">
-          <span>전체 영화 보기</span>
+          <span>전체 영화 보기 (영화관별 시간표)</span>
           <span class="text-[11px] text-sub">${MOVIES.length}편</span>
         </button>
       `;
@@ -8333,20 +8438,12 @@
         filteredMovies
           .map((m) => {
             const cnt = theaterCountByMovie.get(m.id)?.size || 0;
-            const minor = isMinorScreeningMovie(m, fullDateShows);
             const active = state.schedMovie === m.id;
             return `
               <button type="button" data-action="pick-quick-movie" data-movie-id="${escapeHtml(m.id)}" class="w-full p-2.5 rounded-xl border text-left text-xs flex items-center justify-between gap-2 transition ${
                 active ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
               }">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  ${
-                    minor
-                      ? '<span class="px-1.5 py-0.5 rounded badge-minor text-[9px] font-extrabold shrink-0">소규모</span>'
-                      : ''
-                  }
-                  <span class="font-extrabold truncate">${escapeHtml(m.title)}</span>
-                </div>
+                <span class="font-extrabold truncate">${escapeHtml(m.title)}</span>
                 <span class="text-[11px] font-extrabold ${cnt > 0 ? 'accent-text' : 'text-muted'} shrink-0">${
                   cnt > 0 ? `${cnt}곳` : '이 날짜 없음'
                 }</span>
@@ -8356,80 +8453,111 @@
           .join('');
     }
 
-    function populateScheduleDropdowns() {
-      const filteredTheaters = THEATERS.filter((t) => {
-        if (!matchTheaterZoneOrRegion(t, state.schedRegion, state.schedDistricts)) return false;
-        if (!state.schedChains.includes('all') && !state.schedChains.includes(t.brand)) return false;
-        return true;
-      });
-
-      const thSel = document.getElementById('scheduleTheaterSelect');
-      if (!thSel) return;
-      const curTh = state.schedTheater;
-      thSel.innerHTML =
-        `<option value="all">영화관 전체 (${filteredTheaters.length}곳)</option>` +
-        filteredTheaters.map((t) => `<option value="${escapeHtml(t.id)}">[${escapeHtml(t.district)}] ${escapeHtml(t.name)}</option>`).join('');
-      if (filteredTheaters.some((t) => t.id === curTh)) {
-        thSel.value = curTh;
-      } else {
-        state.schedTheater = 'all';
-        thSel.value = 'all';
-      }
-    }
-
     function syncScheduleTimeWindowGuard() {
       const startSel = document.getElementById('scheduleStartSelect');
       const endSel = document.getElementById('scheduleEndSelect');
       if (!startSel || !endSel) return;
 
-      const startMin = isCustomStartRangeCode(state.schedStartRange) ? SCHED_START_MIN_MAP[state.schedStartRange] : 0;
-      if (state.schedEndMax !== 'all' && startMin > 0 && Number(state.schedEndMax) <= startMin + 60) {
+      const normalizedStart = normalizeSavedStartRangeCode(state.schedStartRange);
+      if (normalizedStart !== state.schedStartRange) {
+        state.schedStartRange = normalizedStart;
+      }
+      const lowerMin = getStartLowerBoundMinutes(state.schedStartRange);
+      if (state.schedEndMax !== 'all' && lowerMin > 0 && Number(state.schedEndMax) <= lowerMin + 60) {
         state.schedEndMax = 'all';
       }
 
-      startSel.value = isCustomStartRangeCode(state.schedStartRange) ? state.schedStartRange : 'all';
+      const customMin = parseCustomStartMinutes(state.schedStartRange);
+      startSel.value = customMin !== null ? `min_${customMin}` : 'all';
       Array.from(endSel.options).forEach((opt) => {
         if (opt.value === 'all') {
           opt.disabled = false;
           return;
         }
         const optVal = Number(opt.value);
-        const invalid = startMin > 0 && optVal <= startMin + 60;
-        opt.disabled = invalid;
+        opt.disabled = lowerMin > 0 && optVal <= lowerMin + 60;
       });
-      endSel.value = state.schedEndMax;
+      endSel.value = Array.from(endSel.options).some((o) => o.value === String(state.schedEndMax))
+        ? String(state.schedEndMax)
+        : 'all';
+    }
+
+    function renderSchedSubTheaterChips() {
+      const bar = document.getElementById('schedSubTheaterChipBar');
+      if (!bar) return;
+      pruneSchedTheatersToScope();
+
+      const hasMy = state.myRegion.districts.length > 0;
+      const shouldShow =
+        state.schedDistricts.length > 0 ||
+        (state.schedRegion === 'my' && hasMy) ||
+        (state.schedRegion === 'fav' && state.favTheaters.length > 0) ||
+        state.schedTheaters.length > 0;
+
+      const candidates = shouldShow ? getCandidateTheatersForScheduleScope() : [];
+      if (!shouldShow || candidates.length === 0) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        bar.innerHTML = '';
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+      const allActive = state.schedTheaters.length === 0;
+      const pickedSet = new Set(state.schedTheaters);
+
+      bar.innerHTML =
+        `<button type="button" data-action="clear-sched-theaters" class="px-2.5 py-1 rounded-xl border text-[11px] font-extrabold shrink-0 transition ${
+          allActive ? 'accent-bg border-transparent' : 'surface-elevated text-sub hover:text-main'
+        }">전체 ${candidates.length}곳</button>` +
+        candidates
+          .map((t) => {
+            const active = pickedSet.has(t.id);
+            return `<button type="button" data-action="toggle-sched-theater" data-theater-id="${escapeHtml(t.id)}" class="px-2.5 py-1 rounded-xl border text-[11px] font-bold shrink-0 transition ${
+              active ? 'accent-border accent-soft-bg accent-text font-extrabold' : 'surface-elevated text-main hover:border-strong'
+            }">${active ? '✓ ' : ''}${escapeHtml(t.name)}</button>`;
+          })
+          .join('');
     }
 
     function renderScheduleControlBars() {
+      pruneSchedTheatersToScope();
       const primaryBar = document.getElementById('schedulePrimaryControlBar');
       if (primaryBar) {
         const hasMy = state.myRegion.districts.length > 0;
-        const singleTh = state.schedTheater !== 'all' ? getTheater(state.schedTheater) : null;
-        const isRegionFiltered = Boolean(singleTh) || state.schedDistricts.length > 0 || state.schedRegion !== 'all';
-        const regionLabel = singleTh
-          ? `📍 ${singleTh.name}`
-          : state.schedDistricts.length > 0
-          ? `📍 ${state.schedDistricts.slice(0, 2).join('·')}${state.schedDistricts.length > 2 ? ` 외 ${state.schedDistricts.length - 2}` : ''}`
-          : state.schedRegion === 'my'
-          ? `📍 ${hasMy ? formatMyRegionShortLabel() : '내 지역'}`
-          : state.schedRegion === 'fav'
-          ? `★ 관심 (${state.favTheaters.length})`
-          : state.schedRegion === 'all'
-          ? '📍 수도권 전체'
-          : `📍 ${state.schedRegion}`;
+        const pickedCount = state.schedTheaters.length;
+        const firstPickedTh = pickedCount > 0 ? getTheater(state.schedTheaters[0]) : null;
+        const isRegionFiltered = pickedCount > 0 || state.schedDistricts.length > 0 || state.schedRegion !== 'all';
+
+        const regionLabel =
+          pickedCount === 1 && firstPickedTh
+            ? `📍 ${firstPickedTh.name}`
+            : pickedCount > 1 && firstPickedTh
+            ? `📍 ${firstPickedTh.name} 외 ${pickedCount - 1}`
+            : state.schedDistricts.length > 0
+            ? `📍 ${state.schedDistricts.slice(0, 2).join('·')}${state.schedDistricts.length > 2 ? ` 외 ${state.schedDistricts.length - 2}` : ''}`
+            : state.schedRegion === 'my'
+            ? `📍 ${hasMy ? formatMyRegionShortLabel() : '내 지역'}`
+            : state.schedRegion === 'fav'
+            ? `★ 관심 (${state.favTheaters.length})`
+            : state.schedRegion === 'all'
+            ? '📍 수도권 전체'
+            : `📍 ${state.schedRegion}`;
 
         const isChainFiltered = !state.schedChains.includes('all');
         const chainLabel = isChainFiltered
           ? (state.schedChains.length === 1 ? state.schedChains[0] : `${state.schedChains[0]} 외 ${state.schedChains.length - 1}`)
-          : '브랜드';
+          : '극장 계열';
 
+        const timeSummary = buildSchedTimePillSummary();
         const selectedMvObj = state.schedMovie !== 'all' ? getMovie(state.schedMovie) : null;
 
         primaryBar.innerHTML = `
           <button type="button" data-action="open-sched-region-modal" class="px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold shrink-0 flex items-center gap-1 transition ${
             isRegionFiltered ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-main hover:border-strong'
           }">
-            <span class="truncate max-w-[120px] sm:max-w-[180px]">${escapeHtml(regionLabel)}</span>
+            <span class="truncate max-w-[130px] sm:max-w-[190px]">${escapeHtml(regionLabel)}</span>
             <span class="text-[9px]">▾</span>
           </button>
 
@@ -8440,15 +8568,21 @@
             <span class="text-[9px]">▾</span>
           </button>
 
-          <button type="button" data-action="toggle-sched-minor" class="px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold shrink-0 transition ${
-            state.schedMinorOnly ? 'accent-bg border-transparent shadow-sm' : 'btn-minor-idle'
-          }">
-            💎 소규모작
-          </button>
+          ${
+            timeSummary
+              ? `<div class="inline-flex items-center rounded-xl border accent-border accent-soft-bg text-[11px] sm:text-xs font-extrabold accent-text shrink-0 overflow-hidden">
+                  <button type="button" data-action="open-sched-time-modal" class="px-2.5 py-1.5 whitespace-nowrap">⏰ ${escapeHtml(timeSummary)}</button>
+                  <button type="button" data-action="clear-sched-time-window" aria-label="시간 조건 해제" class="px-2 py-1.5 border-l border-subtle hover:opacity-75">×</button>
+                </div>`
+              : `<button type="button" data-action="open-sched-time-modal" class="px-2.5 py-1.5 rounded-xl border surface-elevated hover:border-strong text-[11px] sm:text-xs font-bold text-sub hover:text-main shrink-0 flex items-center gap-1 transition">
+                  <span>⏰ 시간</span>
+                  <span class="text-[9px]">▾</span>
+                </button>`
+          }
 
           ${
             selectedMvObj
-              ? `<div class="inline-flex items-center rounded-xl border accent-border accent-soft-bg text-[11px] sm:text-xs font-extrabold accent-text shrink-0 overflow-hidden max-w-[155px] sm:max-w-[230px]">
+              ? `<div class="inline-flex items-center rounded-xl border accent-border accent-soft-bg text-[11px] sm:text-xs font-extrabold accent-text shrink-0 overflow-hidden max-w-[160px] sm:max-w-[230px]">
                   <button type="button" data-action="open-sched-movie-modal" class="px-2.5 py-1.5 truncate text-left">🎬 ${escapeHtml(selectedMvObj.title)}</button>
                   <button type="button" data-action="clear-selected-movie" aria-label="선택 영화 해제" class="px-2 py-1.5 border-l border-subtle hover:opacity-75">×</button>
                 </div>`
@@ -8458,6 +8592,8 @@
           }
         `;
       }
+
+      renderSchedSubTheaterChips();
 
       const searchBtn = document.getElementById('toggleSchedSearchBtn');
       const searchDot = document.getElementById('schedSearchActiveDot');
@@ -8482,48 +8618,10 @@
       }
       if (clearKwBtn) clearKwBtn.classList.toggle('hidden', !hasKw);
 
-      const hasCustomWindow = isCustomStartRangeCode(state.schedStartRange) || state.schedEndMax !== 'all';
-      const timeWindowRow = document.getElementById('schedTimeWindowRow');
-      if (timeWindowRow) {
-        const showWindow = state.schedCustomTimeOpen || hasCustomWindow;
-        timeWindowRow.classList.toggle('hidden', !showWindow);
-        timeWindowRow.classList.toggle('flex', showWindow);
-      }
-      syncScheduleTimeWindowGuard();
-
-      const timeBar = document.getElementById('scheduleQuickTimeBar');
-      if (timeBar) {
-        const startLabel = isCustomStartRangeCode(state.schedStartRange)
-          ? `${Math.floor(SCHED_START_MIN_MAP[state.schedStartRange] / 60)}시~`
-          : '';
-        const endLabel =
-          state.schedEndMax !== 'all'
-            ? `${Math.floor(Number(state.schedEndMax) / 60) >= 24 ? '익일' + (Math.floor(Number(state.schedEndMax) / 60) - 24) : Math.floor(Number(state.schedEndMax) / 60)}시 종료`
-            : '';
-        const windowBtnText = hasCustomWindow ? `${startLabel}${endLabel}`.trim() : '시간 지정';
-
-        const timeOpts = [
-          { k: 'all', l: '전체' },
-          { k: 'morning', l: '오전' },
-          { k: 'day', l: '낮' },
-          { k: 'evening', l: '저녁' },
-          { k: 'night', l: '밤' }
-        ];
-        timeBar.innerHTML =
-          timeOpts
-            .map((t) => {
-              const act = !hasCustomWindow && state.schedStartRange === t.k;
-              return `<button type="button" data-action="pick-quick-time" data-time="${t.k}" class="px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-bold shrink-0 transition ${
-                act ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub hover:text-main'
-              }">${t.l}</button>`;
-            })
-            .join('') +
-          `<button type="button" data-action="toggle-sched-cheap" class="px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-bold shrink-0 transition ${
-            state.schedCheapOnly ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub hover:text-main'
-          }">조조·심야</button>` +
-          `<button type="button" data-action="toggle-sched-time-window" class="px-2.5 py-1 rounded-xl border text-[11px] sm:text-xs font-bold shrink-0 transition ${
-            state.schedCustomTimeOpen || hasCustomWindow ? 'accent-border accent-soft-bg accent-text' : 'surface-elevated text-sub hover:text-main'
-          }">⏰ ${escapeHtml(windowBtnText)}</button>`;
+      if (_currentOpenModalId === 'schedTimeModal') {
+        renderSchedTimeModalBody();
+      } else {
+        syncScheduleTimeWindowGuard();
       }
     }
 
@@ -8551,20 +8649,23 @@
     }
 
     function renderScheduleView() {
+      pruneSchedTheatersToScope();
       const dateShows = getShowtimesForDate(state.schedDate);
-      populateScheduleDropdowns();
       renderChainBar();
-      renderSchedRegionModalBody();
+      if (_currentOpenModalId === 'schedRegionModal') {
+        renderSchedRegionModalBody();
+      }
       renderDistrictSelectedChips(state.schedDistricts, 'schedSelectedDistrictChips', 'schedule');
       renderSavedConditionChips('schedule', 'savedCondBarSchedule');
 
       const kw = (state.schedTheaterKeyword || '').trim().toLowerCase();
+      const pickedSet = state.schedTheaters.length > 0 ? new Set(state.schedTheaters) : null;
       const theaterScopedShows = dateShows.filter((s) => {
         const th = getTheater(s.theaterId);
         if (!th) return false;
         if (!matchTheaterZoneOrRegion(th, state.schedRegion, state.schedDistricts)) return false;
         if (!state.schedChains.includes('all') && !state.schedChains.includes(th.brand)) return false;
-        if (state.schedTheater !== 'all' && s.theaterId !== state.schedTheater) return false;
+        if (pickedSet && !pickedSet.has(s.theaterId)) return false;
         if (kw && !th.name.toLowerCase().includes(kw) && !(th.district || '').toLowerCase().includes(kw)) return false;
         return true;
       });
@@ -8587,10 +8688,6 @@
 
       const items = theaterScopedShows.filter((s) => {
         if (state.schedMovie !== 'all' && s.movieId !== state.schedMovie) return false;
-        if (state.schedMinorOnly && state.schedMovie === 'all') {
-          const mvObj = getMovie(s.movieId);
-          if (!isMinorScreeningMovie(mvObj, dateShows)) return false;
-        }
         if (state.schedCheapOnly && !s.cheap) return false;
 
         const effMins = effectiveMinutes(s.time);
@@ -8640,7 +8737,7 @@
                     onlyTimeFilteredOut
                       ? `이 날짜에 ${regionMovieShows.length}회 상영 중이지만 선택한 시간 조건에는 없습니다`
                       : fullCov.theaterCount > 0
-                      ? '현재 지역·브랜드 조건에 해당하는 상영관이 없습니다'
+                      ? '현재 선택한 지역·극장 조건에 해당하는 상영관이 없습니다'
                       : '선택한 날짜에 상영 중인 영화관이 없습니다'
                   }</p>
                   <div class="flex flex-wrap items-center justify-center gap-2">
@@ -9024,6 +9121,7 @@
       'showtimeActionModal',
       'schedRegionModal',
       'schedChainModal',
+      'schedTimeModal',
       'schedMovieModal',
       'districtModal',
       'myRegionModal',
@@ -9118,7 +9216,6 @@
           fetchLiveShowtimesForDate(state.detailDate);
           renderMovieDetailModalBody();
         } else if (parentId === 'schedRegionModal') {
-          populateScheduleDropdowns();
           renderSchedRegionModalBody();
         }
         return;
@@ -9673,10 +9770,14 @@
         return;
       }
       if (tab === 'schedule') {
+        pruneSchedTheatersToScope();
         const hasMy = state.myRegion.districts.length > 0;
+        const firstTh = state.schedTheaters.length > 0 ? getTheater(state.schedTheaters[0]) : null;
         const areaStr =
-          state.schedTheater !== 'all'
-            ? getTheater(state.schedTheater)?.name || '선택 영화관'
+          state.schedTheaters.length === 1 && firstTh
+            ? firstTh.name
+            : state.schedTheaters.length > 1 && firstTh
+            ? `${firstTh.name} 외 ${state.schedTheaters.length - 1}`
             : state.schedDistricts.length > 0
             ? state.schedDistricts.slice(0, 2).join('+') + (state.schedDistricts.length > 2 ? ' 외' : '')
             : state.schedRegion === 'my'
@@ -9694,11 +9795,11 @@
         const mvPart = mvTitleRaw
           ? (mvTitleRaw.length > 10 ? `${mvTitleRaw.slice(0, 10)}…` : mvTitleRaw)
           : '';
+        const timePart = buildSchedTimePillSummary();
         const kwTrim = (state.schedTheaterKeyword || '').trim();
         const kwPart = kwTrim ? `"${kwTrim.slice(0, 8)}"` : '';
-        const minorPart = state.schedMinorOnly ? '소규모작' : '';
         const dateLabel = DATES.find((d) => d.code === state.schedDate)?.short || state.schedDate.slice(5);
-        const labelParts = [areaStr, chainPart, mvPart, minorPart, kwPart, dateLabel].filter(Boolean);
+        const labelParts = [areaStr, chainPart, timePart, mvPart, kwPart, dateLabel].filter(Boolean);
         state.savedConditions.push({
           id: 'cond_' + Date.now(),
           tab: 'schedule',
@@ -9707,11 +9808,11 @@
           districts: [...state.schedDistricts],
           chains: [...state.schedChains],
           date: state.schedDate,
-          theater: state.schedTheater,
+          theaters: [...state.schedTheaters],
+          theater: state.schedTheaters.length === 1 ? state.schedTheaters[0] : 'all',
           theaterKeyword: kwTrim,
           movie: state.schedMovie,
           movieTitle: mvTitleRaw,
-          minorOnly: state.schedMinorOnly,
           startRange: state.schedStartRange,
           endMax: state.schedEndMax,
           cheapOnly: state.schedCheapOnly
@@ -9828,7 +9929,7 @@
       if (parsed.likedShowtimeSnapshots && typeof parsed.likedShowtimeSnapshots === 'object') {
         state.likedShowtimeSnapshots = parsed.likedShowtimeSnapshots;
       }
-      if (Array.isArray(parsed.favTheaters)) state.favTheaters = parsed.favTheaters;
+      if (Array.isArray(parsed.favTheaters)) state.favTheaters = parsed.favTheaters.filter((id) => THEATERS.some((t) => t.id === id));
       if (Array.isArray(parsed.savedConditions)) state.savedConditions = parsed.savedConditions;
       if (['all', '서울', '경기', 'my', 'fav'].includes(parsed.schedRegion)) state.schedRegion = parsed.schedRegion;
       if (['all', '서울', '경기', 'my', 'fav'].includes(parsed.specRegion)) state.specRegion = parsed.specRegion;
@@ -10278,8 +10379,7 @@
         renderMoviesView();
       });
 
-      // 첫 접속 시 오늘 날짜 1건만 실시간 조회
-      fetchLiveShowtimesForDate(state.schedDate);
+
 
       // 찾기 탭 컨트롤 (슬림 필터 + IME 안전 검색 + 시간 역전 방어)
       document.getElementById('toggleSchedSearchBtn').addEventListener('click', () => {
@@ -10312,7 +10412,8 @@
         }
         state.schedRegion = reg;
         state.schedDistricts = [];
-        state.schedTheater = 'all';
+        state.schedTheaters = [];
+        state.schedModalTheaterQuery = '';
         state.schedPageLimit = 50;
         autoAdvanceScheduleDateIfNone();
         persistState();
@@ -10321,6 +10422,19 @@
         renderScheduleView();
       });
       document.getElementById('openDistrictFromSchedRegionBtn').addEventListener('click', () => openDistrictModal('schedule'));
+      document.getElementById('schedModalTheaterSearchInput').addEventListener('input', (e) => {
+        state.schedModalTheaterQuery = e.target.value;
+        renderSchedModalTheaterChecklist();
+      });
+      document.getElementById('clearSchedModalTheaterSearchBtn').addEventListener('click', () => {
+        state.schedModalTheaterQuery = '';
+        const inp = document.getElementById('schedModalTheaterSearchInput');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        renderSchedModalTheaterChecklist();
+      });
       document.getElementById('scheduleDateBar').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-sched-date]');
         if (!btn) return;
@@ -10344,14 +10458,8 @@
             state.schedChains = [...cur, code];
           }
         }
-        state.schedTheater = 'all';
+        pruneSchedTheatersToScope();
         autoAdvanceScheduleDateIfNone();
-        renderScheduleView();
-      });
-      document.getElementById('scheduleTheaterSelect').addEventListener('change', (e) => {
-        state.schedTheater = e.target.value;
-        autoAdvanceScheduleDateIfNone();
-        closeAllModals();
         renderScheduleView();
       });
       document.getElementById('schedMovieModalInput').addEventListener('input', (e) => {
@@ -10367,15 +10475,11 @@
         }
         renderSchedMovieModalList();
       });
-      document.getElementById('schedMovieModalMinorBtn').addEventListener('click', () => {
-        state.schedMovieModalMinorOnly = !state.schedMovieModalMinorOnly;
-        renderSchedMovieModalList();
-      });
       document.getElementById('scheduleStartSelect').addEventListener('change', (e) => {
         const prevEnd = state.schedEndMax;
         state.schedStartRange = e.target.value;
-        const startMin = isCustomStartRangeCode(state.schedStartRange) ? SCHED_START_MIN_MAP[state.schedStartRange] : 0;
-        if (prevEnd !== 'all' && startMin > 0 && Number(prevEnd) <= startMin + 60) {
+        const lowerMin = getStartLowerBoundMinutes(state.schedStartRange);
+        if (prevEnd !== 'all' && lowerMin > 0 && Number(prevEnd) <= lowerMin + 60) {
           state.schedEndMax = 'all';
           showToast('시작 시각 이후로 종료될 수 있도록 종료 상한을 해제했습니다.');
         }
@@ -10383,8 +10487,8 @@
       });
       document.getElementById('scheduleEndSelect').addEventListener('change', (e) => {
         const nextVal = e.target.value;
-        const startMin = isCustomStartRangeCode(state.schedStartRange) ? SCHED_START_MIN_MAP[state.schedStartRange] : 0;
-        if (nextVal !== 'all' && startMin > 0 && Number(nextVal) <= startMin + 60) {
+        const lowerMin = getStartLowerBoundMinutes(state.schedStartRange);
+        if (nextVal !== 'all' && lowerMin > 0 && Number(nextVal) <= lowerMin + 60) {
           showToast('시작 시각보다 너무 이른 종료 시각입니다.');
           syncScheduleTimeWindowGuard();
           return;
@@ -10473,7 +10577,8 @@
           if (state.schedDistricts.length > 0) {
             state.schedRegion = deriveParentRegionFromDistricts(state.schedDistricts, state.schedRegion);
           }
-          state.schedTheater = 'all';
+          pruneSchedTheatersToScope();
+          state.schedPageLimit = 50;
           autoAdvanceScheduleDateIfNone();
           fetchLiveShowtimesForDate(state.schedDate);
         } else {
@@ -10875,16 +10980,14 @@
             if (matchedLive) resolvedMid = matchedLive.id;
           }
           state.schedMovie = resolvedMid;
-          state.schedMinorOnly = false;
           state.schedChains = ['all'];
           state.schedRegion = state.myRegion.districts.length > 0 ? 'my' : 'all';
           state.schedDistricts = [];
-          state.schedTheater = 'all';
+          state.schedTheaters = [];
           state.schedStartRange = 'all';
           state.schedEndMax = 'all';
           state.schedCheapOnly = false;
-          state.schedCustomTimeOpen = false;
-          state.schedViewMode = 'byMovie';
+          state.schedViewMode = resolvedMid !== 'all' ? 'byMovie' : 'byTheater';
           state.schedDate = findBestScreeningDateForMovie(mid, state.schedDate);
           fetchLiveShowtimesForDate(state.schedDate);
           renderAll();
@@ -10893,51 +10996,54 @@
           state.schedChains = ['all'];
           state.schedRegion = 'all';
           state.schedDistricts = [];
-          state.schedTheater = 'all';
-          state.schedMinorOnly = false;
+          state.schedTheaters = [];
           state.schedStartRange = 'all';
           state.schedEndMax = 'all';
           state.schedCheapOnly = false;
-          state.schedCustomTimeOpen = false;
           persistState();
           fetchLiveShowtimesForDate(state.schedDate);
           renderScheduleView();
         } else if (action === 'open-sched-region-modal') {
-          populateScheduleDropdowns();
+          state.schedModalTheaterQuery = '';
+          const inp = document.getElementById('schedModalTheaterSearchInput');
+          if (inp) inp.value = '';
           renderSchedRegionModalBody();
           openModal('schedRegionModal');
         } else if (action === 'open-sched-chain-modal') {
           renderChainBar();
           openModal('schedChainModal');
+        } else if (action === 'open-sched-time-modal') {
+          renderSchedTimeModalBody();
+          openModal('schedTimeModal');
         } else if (action === 'open-sched-movie-modal') {
           state.schedMovieModalQuery = '';
-          state.schedMovieModalMinorOnly = state.schedMinorOnly;
           const inp = document.getElementById('schedMovieModalInput');
           if (inp) inp.value = '';
           renderSchedMovieModalList();
           openModal('schedMovieModal');
           setTimeout(() => document.getElementById('schedMovieModalInput')?.focus(), 50);
-        } else if (action === 'toggle-sched-minor') {
-          state.schedMinorOnly = !state.schedMinorOnly;
-          if (state.schedMinorOnly && state.schedMovie !== 'all') {
-            const curMv = getMovie(state.schedMovie);
-            if (curMv && !isMinorScreeningMovie(curMv)) {
-              state.schedMovie = 'all';
-            }
+        } else if (action === 'toggle-sched-theater') {
+          const tid = el.getAttribute('data-theater-id');
+          if (tid && THEATERS.some((t) => t.id === tid)) {
+            const idx = state.schedTheaters.indexOf(tid);
+            if (idx >= 0) state.schedTheaters.splice(idx, 1);
+            else state.schedTheaters.push(tid);
+            state.schedPageLimit = 50;
+            autoAdvanceScheduleDateIfNone();
+            renderScheduleView();
           }
+        } else if (action === 'clear-sched-theaters') {
+          state.schedTheaters = [];
           state.schedPageLimit = 50;
+          autoAdvanceScheduleDateIfNone();
           renderScheduleView();
         } else if (action === 'toggle-sched-cheap') {
           state.schedCheapOnly = !state.schedCheapOnly;
           renderScheduleView();
-        } else if (action === 'toggle-sched-time-window') {
-          state.schedCustomTimeOpen = !state.schedCustomTimeOpen;
-          renderScheduleControlBars();
         } else if (action === 'clear-sched-time-window') {
           state.schedStartRange = 'all';
           state.schedEndMax = 'all';
           state.schedCheapOnly = false;
-          state.schedCustomTimeOpen = false;
           renderScheduleView();
         } else if (action === 'toggle-sched-movie-theaters') {
           const mid = el.getAttribute('data-movie-id');
@@ -10947,18 +11053,12 @@
           }
         } else if (action === 'clear-selected-movie') {
           state.schedMovie = 'all';
+          state.schedViewMode = 'byTheater';
           renderScheduleView();
         } else if (action === 'pick-quick-movie') {
           const nextMid = el.getAttribute('data-movie-id') || 'all';
           state.schedMovie = nextMid;
-          if (nextMid !== 'all') {
-            const pickedObj = getMovie(nextMid);
-            if (state.schedMinorOnly && pickedObj && !isMinorScreeningMovie(pickedObj)) {
-              state.schedMinorOnly = false;
-              showToast('선택한 영화를 표시하기 위해 소규모작 필터를 해제했습니다.');
-            }
-          }
-          state.schedViewMode = 'byMovie';
+          state.schedViewMode = nextMid !== 'all' ? 'byMovie' : 'byTheater';
           if (_currentOpenModalId === 'schedMovieModal') {
             closeAllModals();
           }
@@ -10967,7 +11067,6 @@
         } else if (action === 'pick-quick-time') {
           state.schedStartRange = el.getAttribute('data-time') || 'all';
           state.schedEndMax = 'all';
-          state.schedCustomTimeOpen = false;
           renderScheduleView();
         } else if (action === 'open-showtime') {
           openShowtimeAction(el.getAttribute('data-show-id'));
@@ -11073,7 +11172,15 @@
             if (DATES.some((d) => d.code === cond.date)) {
               state.schedDate = cond.date;
             }
-            state.schedTheater = cond.theater && THEATERS.some((t) => t.id === cond.theater) ? cond.theater : 'all';
+            if (Array.isArray(cond.theaters)) {
+              state.schedTheaters = cond.theaters.filter((tid) => THEATERS.some((t) => t.id === tid));
+            } else if (cond.theater && cond.theater !== 'all' && THEATERS.some((t) => t.id === cond.theater)) {
+              state.schedTheaters = [cond.theater];
+            } else {
+              state.schedTheaters = [];
+            }
+            pruneSchedTheatersToScope();
+
             state.schedTheaterKeyword = String(cond.theaterKeyword || '');
             state.schedSearchOpen = Boolean(state.schedTheaterKeyword);
             const kwInp = document.getElementById('schedTheaterKeywordInput');
@@ -11090,11 +11197,10 @@
               }
             }
             state.schedMovie = resolvedMovie;
-            state.schedMinorOnly = Boolean(cond.minorOnly);
-            state.schedStartRange = cond.startRange || 'all';
+            state.schedViewMode = resolvedMovie !== 'all' ? 'byMovie' : 'byTheater';
+            state.schedStartRange = normalizeSavedStartRangeCode(cond.startRange || 'all');
             state.schedEndMax = cond.endMax || 'all';
             state.schedCheapOnly = Boolean(cond.cheapOnly);
-            state.schedCustomTimeOpen = isCustomStartRangeCode(state.schedStartRange) || state.schedEndMax !== 'all';
             state.schedPageLimit = 50;
             autoAdvanceScheduleDateIfNone();
             persistState();
@@ -11154,8 +11260,10 @@
         loadAwardsCatalogJson();
         fetchTogetherBoard(true);
         autoHydrateTmdbPosters();
-        if (state.activeTab === 'schedule') fetchLiveShowtimesForDate(state.schedDate);
-        if (state.activeTab === 'special') fetchLiveShowtimesForDate(state.specDate);
+        fetchLiveShowtimesForDate(state.schedDate);
+        if (state.activeTab === 'special' && state.specDate !== state.schedDate) {
+          fetchLiveShowtimesForDate(state.specDate);
+        }
       }
 
       const gateOverlay = document.getElementById('clubGateOverlay');

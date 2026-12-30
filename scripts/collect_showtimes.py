@@ -123,16 +123,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1001"
   },
   {
-    "id": "s09",
-    "theaCd": "",
-    "name": "메가박스 동대문",
-    "brand": "메가박스",
-    "region": "서울",
-    "district": "중구",
-    "zone": "도심·용산권",
-    "url": "https://www.megabox.co.kr/theater/time?brchNo=1003"
-  },
-  {
     "id": "s10",
     "theaCd": "001062",
     "name": "서울아트시네마",
@@ -141,16 +131,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "district": "중구",
     "zone": "도심·용산권",
     "url": "https://www.cinematheque.seoul.kr/"
-  },
-  {
-    "id": "s11",
-    "theaCd": "",
-    "name": "충무로영상센터 오!재미동",
-    "brand": "독립·기타",
-    "region": "서울",
-    "district": "중구",
-    "zone": "도심·용산권",
-    "url": "https://www.ohzemidong.co.kr/"
   },
   {
     "id": "s12",
@@ -165,7 +145,7 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "s13",
     "theaCd": "001208",
-    "lotteId": "1013",
+    "lotteId": "1014",
     "lotteDiv": "1|0001",
     "name": "롯데시네마 용산",
     "brand": "롯데시네마",
@@ -225,16 +205,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "district": "강남구",
     "zone": "강남·동남권",
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1023"
-  },
-  {
-    "id": "s19",
-    "theaCd": "",
-    "name": "KT&G 상상마당시네마 대치",
-    "brand": "독립·기타",
-    "region": "서울",
-    "district": "강남구",
-    "zone": "강남·동남권",
-    "url": "https://www.dtryx.com/"
   },
   {
     "id": "s20",
@@ -406,16 +376,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "url": "https://cgv.co.kr/cnm/movieBook/cinema"
   },
   {
-    "id": "s36",
-    "theaCd": "001117",
-    "name": "메가박스 신촌",
-    "brand": "메가박스",
-    "region": "서울",
-    "district": "서대문구",
-    "zone": "홍대·서북권",
-    "url": "https://www.megabox.co.kr/theater/time?brchNo=1202"
-  },
-  {
     "id": "s37",
     "theaCd": "001148",
     "name": "아트하우스 모모",
@@ -500,16 +460,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1002"
   },
   {
-    "id": "s45",
-    "theaCd": "",
-    "name": "쇼타임즈",
-    "brand": "독립·기타",
-    "region": "서울",
-    "district": "영등포구",
-    "zone": "영등포·서남권",
-    "url": "https://www.dtryx.com/"
-  },
-  {
     "id": "s46",
     "theaCd": "001248",
     "name": "씨네Q 신도림",
@@ -544,7 +494,7 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "s49",
     "theaCd": "001202",
-    "lotteId": "1012",
+    "lotteId": "1013",
     "lotteDiv": "1|0001",
     "name": "롯데시네마 가산디지털",
     "brand": "롯데시네마",
@@ -677,7 +627,7 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "s61",
     "theaCd": "001198",
-    "lotteId": "1014",
+    "lotteId": "1012",
     "lotteDiv": "1|0001",
     "name": "롯데시네마 서울대입구",
     "brand": "롯데시네마",
@@ -697,16 +647,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "district": "관악구",
     "zone": "영등포·서남권",
     "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1007"
-  },
-  {
-    "id": "s63",
-    "theaCd": "",
-    "name": "자체휴강시네마",
-    "brand": "독립·기타",
-    "region": "서울",
-    "district": "관악구",
-    "zone": "영등포·서남권",
-    "url": "https://www.instagram.com/"
   },
   {
     "id": "s64",
@@ -924,16 +864,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "url": "https://www.forest6.co.kr/"
   },
   {
-    "id": "s84",
-    "theaCd": "",
-    "name": "한국영상자료원 시네마테크KOFA",
-    "brand": "독립·기타",
-    "region": "서울",
-    "district": "마포구",
-    "zone": "홍대·서북권",
-    "url": "https://www.koreafilm.or.kr/"
-  },
-  {
     "id": "s88",
     "theaCd": "001245",
     "name": "CINE de CHEF 용산아이파크몰",
@@ -1042,18 +972,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
     "district": "마포구",
     "zone": "홍대·서북권",
     "url": "https://www.dtryx.com/"
-  },
-  {
-    "id": "s96",
-    "theaCd": "001195",
-    "lotteId": "1010",
-    "lotteDiv": "1|0001",
-    "name": "롯데시네마 합정",
-    "brand": "롯데시네마",
-    "region": "서울",
-    "district": "마포구",
-    "zone": "홍대·서북권",
-    "url": "https://www.lottecinema.co.kr/NLCHS/Cinema/Detail?divisionCode=1&detailDivisionCode=0001&cinemaID=1010"
   },
   {
     "id": "g001",
@@ -1871,9 +1789,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "g078",
     "theaCd": "002118",
-    "extraTheaCds": [
-      "002107"
-    ],
     "name": "CGV 안산",
     "brand": "CGV",
     "region": "경기",
@@ -1953,9 +1868,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "g085",
     "theaCd": "002179",
-    "extraTheaCds": [
-      "002205"
-    ],
     "name": "CGV 평촌",
     "brand": "CGV",
     "region": "경기",
@@ -2493,9 +2405,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "g136",
     "theaCd": "002072",
-    "extraTheaCds": [
-      "002277"
-    ],
     "name": "메가박스 동탄",
     "brand": "메가박스",
     "region": "경기",
@@ -2506,9 +2415,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "g137",
     "theaCd": "002305",
-    "extraTheaCds": [
-      "002277"
-    ],
     "name": "씨네Q 동탄",
     "brand": "씨네Q",
     "region": "경기",
@@ -2539,9 +2445,6 @@ MASTER_THEATERS: list[dict[str, Any]] = [
   {
     "id": "g140",
     "theaCd": "002185",
-    "extraTheaCds": [
-      "002277"
-    ],
     "name": "CGV 동탄",
     "brand": "CGV",
     "region": "경기",
